@@ -11,6 +11,11 @@ function shuffle(ids, random) {
   return ids;
 }
 
+// The songs marked as wrong, `errors` being { id: what is wrong }. One replaced since then no longer appears.
+export const marked = (songs, errors) => songs.filter(s => errors[s.id]).map(s => ({ ...s, why: errors[s.id] }));
+export const asText = list => "Endevina l'any, cançons per revisar:\n\n" +
+  list.map(s => `${s.title} – ${s.artist} (${s.year}): ${s.why}\nhttps://open.spotify.com/track/${s.id}`).join('\n\n');
+
 // Songs already heard, as { id: day }, without those from more than three months ago.
 export const remembered = (heard, today) => Object.fromEntries(Object.entries(heard ?? {}).filter(([, day]) => today - day < 90));
 

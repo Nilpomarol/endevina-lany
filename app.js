@@ -1,9 +1,9 @@
-import { extend, newGame, pool, remembered, restore } from './game.js';
+import { asText, extend, marked, newGame, pool, remembered, restore } from './game.js';
 import { account, CLIENT_ID, finishSignIn, signedIn, signIn, signOut, wholeSongs } from './spotify.js';
 
 const $ = id => document.getElementById(id);
 const all = selector => document.querySelectorAll(selector);
-const SAVE = 'partida', CHOICE = 'tria', HEARD = 'sentides', NAME = 'compte';
+const SAVE = 'partida', CHOICE = 'tria', HEARD = 'sentides', NAME = 'compte', ERRORS = 'errors';
 const CLIP = 30000;   // how much of each song the short mode plays, in ms
 const PLAY = 'M8 3l19 12L8 27z', PAUSE = 'M7 4h6v22H7zM17 4h6v22h-6z';
 
@@ -102,6 +102,9 @@ const today = () => Math.floor(Date.now() / 864e5);
 function heardBefore() {
   try { return remembered(JSON.parse(localStorage.getItem(HEARD)), today()); } catch { return {}; }
 }
+function errors() {
+  try { return JSON.parse(localStorage.getItem(ERRORS)) ?? {}; } catch { return {}; }
+}
 const clock = ms => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
 
 function show(id) {
@@ -116,7 +119,18 @@ function flip(open) {
   $('card').setAttribute('aria-label', open ? `${s.year}, ${s.title}, ${s.artist}. Toca per tapar la carta` : 'Carta tapada. Toca per girar-la');
   $('linkName').textContent = open ? 'Obre a Spotify' : 'Spotify';
   // The link would give the song away, so it only works once the card is revealed.
+  drawFlag();
   if (open) $('link').href = 'https://open.spotify.com/track/' + s.id; else $('link').removeAttribute('href');
+}
+
+function drawFlag() {
+  const why = errors()[song().id];
+  $('flag').textContent = why ? 'Error apuntat' : 'Hi ha un error';
+  $('flag').classList.toggle('on', !!why);
+}
+function mark(id, why) {
+  localStorage.setItem(ERRORS, JSON.stringify({ ...errors(), [id]: why }));   // without a reason it is no longer marked
+  drawFlag();
 }
 
 function draw() {
@@ -146,8 +160,10 @@ function load(p, s) {
 
 function create(p) {
   if (!api || p.made) return;
-  const first = p.made = p.id;
-  api.createController(p.el.firstElementChild, { uri: uri(first), width: '100%', height: 152 }, ctl => {
+  const first = p.made = p.id, slot = p.el.firstElementChild;
+  p.slot = slot;
+  api.createController(slot, { uri: uri(first), width: '100%', height: 152 }, ctl => {
+    if (p.slot !== slot) return;   // given up on, see renew
     p.ctl = ctl;
     ctl.addListener('ready', () => {
       p.ready = true;
@@ -165,6 +181,14 @@ function create(p) {
     p.el.querySelector('iframe').loading = 'eager';
     if (p.id !== first) ctl.loadUri(uri(p.id));
   });
+}
+
+// Now and then Spotify's player stays loading for ever. A new one works.
+function renew(p) {
+  try { p.ctl?.destroy(); } catch {}   // it may not have got as far as having anything to remove
+  p.el.replaceChildren(document.createElement('div'));
+  Object.assign(p, { ctl: null, made: null, ready: false });
+  create(p);
 }
 
 function preload() {
@@ -219,9 +243,14 @@ function trouble(kind) {
   show('trouble');
 }
 
-function expectSound(seconds, otherwise) {
+function expectSound(otherwise) {
   clearTimeout(waiting);
-  waiting = setTimeout(() => !navigator.onLine || !cur.ready ? trouble('offline') : otherwise(), seconds * 1000);
+  const giveUp = () => !navigator.onLine || !cur.ready ? trouble('offline') : otherwise();
+  waiting = setTimeout(() => {   // one more try before saying anything
+    const slow = !cur.ready;
+    if (!slow) cur.ctl.play(); else if (!whole) renew(cur);
+    waiting = setTimeout(giveUp, slow ? 9000 : 3000);
+  }, 5000);
 }
 
 // Shows the current song's card and starts it.
@@ -255,7 +284,7 @@ function play() {
   cur = holder;
   load(cur, s);
   if (cur.ready) cur.ctl.play();
-  expectSound(8, () => { state = 'tap'; draw(); });
+  expectSound(() => { state = 'tap'; draw(); });
 }
 
 function heard({ position, duration, isPaused, isBuffering }) {
@@ -356,6 +385,9 @@ function home() {
     game = saved;
     load(cur, song());
   } else deal();
+  const wrong = marked(songs, errors()).length;
+  $('marked').hidden = !wrong;
+  $('marked').textContent = wrong === 1 ? '1 cançó per revisar' : `${wrong} cançons per revisar`;
   show('home');
 }
 
@@ -391,7 +423,40 @@ const actions = {
     if (CLIENT_ID) signIn(); else $('note').textContent = 'Encara falta el Client ID de Spotify a spotify.js.';
   },
   account: () => $('sheet').showModal(),
-  stay: () => $('sheet').close(),
+  stay: () => document.querySelector('dialog[open]')?.close(),
+  flag() {
+    if (errors()[song().id]) mark(song().id); else $('wrong').showModal();
+  },
+  why(button) {
+    mark(song().id, button.textContent);
+    navigator.vibrate?.(12);
+    actions.stay();
+  },
+  review() {
+    $('share').textContent = 'Comparteix la llista';
+    $('list').replaceChildren(...marked(songs, errors()).map(s => {
+      const item = document.createElement('li'), title = document.createElement('b');
+      title.textContent = s.title;
+      item.append(title, `${s.artist}, ${s.year}. ${s.why}`);
+      return item;
+    }));
+    $('review').showModal();
+  },
+  async share() {
+    const text = asText(marked(songs, errors()));
+    try {
+      if (navigator.share) return await navigator.share({ text });
+    } catch (e) { if (e.name === 'AbortError') return; }   // closed without choosing where to send it
+    try {
+      await navigator.clipboard.writeText(text);
+      $('share').textContent = 'Llista copiada';
+    } catch { $('share').textContent = "No s'ha pogut compartir"; }
+  },
+  forget() {
+    localStorage.removeItem(ERRORS);
+    actions.stay();
+    home();
+  },
   disconnect() {
     localStorage.removeItem(NAME);
     signOut();
@@ -402,7 +467,7 @@ const actions = {
     state = 'loading';
     draw();
     cur.ctl?.play();
-    expectSound(8, () => trouble('song'));
+    expectSound(() => trouble('song'));
   },
   toggle() {
     if (!paused || Number($('seek').value) < length - 1600) return cur.ctl.togglePlay();
@@ -426,12 +491,15 @@ const actions = {
     if (api || whole) play(); else location.reload();   // the game is saved
   }
 };
-document.addEventListener('click', e => actions[e.target.closest('[data-do]')?.dataset.do]?.());
+document.addEventListener('click', e => {
+  const button = e.target.closest('[data-do]');
+  actions[button?.dataset.do]?.(button);
+});
 addEventListener('online', () => { if (!$('trouble').hidden && $('retry').className === 'main') actions.retry(); });
 $('seek').addEventListener('input', () => { dragging = true; $('now').textContent = clock($('seek').value); });
 $('seek').addEventListener('change', () => { dragging = false; cur.ctl.seek(Math.round((from + Number($('seek').value)) / 1000)); });
 
-$('sheet').addEventListener('click', e => { if (e.target === $('sheet')) $('sheet').close(); });   // a tap outside it
+for (const d of all('dialog')) d.addEventListener('click', e => { if (e.target === d) d.close(); });   // a tap outside it
 
 // ---- Start
 // The first page waits a moment for its fonts, or it would change size when they arrive.
