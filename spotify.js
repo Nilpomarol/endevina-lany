@@ -69,7 +69,7 @@ export function wholeSongs({ ready, heard, fail }) {
   }
 
   window.onSpotifyWebPlaybackSDKReady = () => {
-    sdk = new Spotify.Player({ name: "Anyada", volume: 1, getOAuthToken: give => token().then(give, () => signedIn() || fail('expired')) });
+    sdk = new Spotify.Player({ name: "Endevina l'any", volume: 1, getOAuthToken: give => token().then(give, () => signedIn() || fail('expired')) });
     sdk.addListener('ready', async e => {
       device = e.device_id;
       await quietly(put('shuffle?state=false&'));   // or the next song would not be the one on the next card

@@ -6,8 +6,8 @@
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#E7ECE9">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Anyada">
-<title>Anyada</title>
+<meta name="apple-mobile-web-app-title" content="Endevina l'any">
+<title>Endevina l'any</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/192.png">
 <link rel="apple-touch-icon" href="icons/180.png">
@@ -45,8 +45,8 @@ button:active:not(.card), .picks label:active, .tongues label:active { scale: .9
   min-height: calc(100cqh - 120cqw + 48px); padding: 56px 24px calc(22px + env(safe-area-inset-bottom)); background: var(--ground); border-radius: 50% 50% 0 0 / 74px 74px 0 0; text-align: center }
 .panel h1 { font-size: 48px }
 #home .panel { min-height: 63cqh; justify-content: flex-start }
-#home h1 { font-size: min(92px, 23cqw, 14cqh); line-height: 1 }
-#home h1 span { display: inline-block; animation: drop .6s cubic-bezier(.3, 1.5, .5, 1) backwards; animation-delay: calc(.35s + var(--k) * 70ms) }
+#home h1 { font-size: min(68px, 17cqw, 9cqh); line-height: 1; white-space: nowrap }
+#home h1 span { display: inline-block; animation: drop .6s cubic-bezier(.3, 1.5, .5, 1) backwards; animation-delay: calc(.35s + var(--k) * 45ms) }
 @keyframes drop { from { opacity: 0; transform: translateY(-.7em) rotate(-25deg) } }
 #home p { margin-bottom: auto; padding-bottom: 8px }
 .second { width: 100%; min-height: 64px; border-radius: 32px; background: #D9A441; font-size: 22px; font-weight: 700 }
@@ -163,7 +163,7 @@ button:active:not(.card), .picks label:active, .tongues label:active { scale: .9
   <main class="screen" id="home" hidden>
     <div class="floor" aria-hidden="true"></div>
     <div class="panel">
-      <h1 aria-label="Anyada"><span aria-hidden="true" style="--k:0">A</span><span aria-hidden="true" style="--k:1">n</span><span aria-hidden="true" style="--k:2">y</span><span aria-hidden="true" style="--k:3">a</span><span aria-hidden="true" style="--k:4">d</span><span aria-hidden="true" style="--k:5">a</span></h1>
+      <h1 aria-label="Endevina l'any"><span aria-hidden="true" style="--k:0">E</span><span aria-hidden="true" style="--k:1">n</span><span aria-hidden="true" style="--k:2">d</span><span aria-hidden="true" style="--k:3">e</span><span aria-hidden="true" style="--k:4">v</span><span aria-hidden="true" style="--k:5">i</span><span aria-hidden="true" style="--k:6">n</span><span aria-hidden="true" style="--k:7">a</span><br><span aria-hidden="true" style="--k:8">l</span><span aria-hidden="true" style="--k:9">'</span><span aria-hidden="true" style="--k:10">a</span><span aria-hidden="true" style="--k:11">n</span><span aria-hidden="true" style="--k:12">y</span></h1>
       <p>Escolteu la cançó, digueu un any i gireu la rajola.</p>
       <button class="main" id="goOn" data-do="goOn" hidden>Continua la partida</button>
       <button class="main" id="juga" data-do="choose">Juga</button>
