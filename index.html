@@ -51,22 +51,22 @@ button:active:not(.card), .picks label:active, .tongues label:active { scale: .9
 @keyframes drop { from { opacity: 0; transform: translateY(-.7em) rotate(-25deg) } }
 #home p { margin-bottom: auto; padding-bottom: 8px }
 .second { width: 100%; min-height: 64px; border-radius: 32px; background: #D9A441; font-size: 22px; font-weight: 700 }
-/* The two secondary buttons of the first page. */
-.connect, .account, #played { flex: none; width: 100%; height: 40px; border-radius: 20px; background: var(--blank); text-align: left; font-size: 15px; line-height: 1.2 }
-.connect b, .account b, #played b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 17px }
-.connect > span, #played > span { flex: 1; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; white-space: nowrap }
-.connect { display: flex; align-items: center; gap: 10px; padding: 0 18px 0 8px }
-.short b, .deck span b { display: block; font-size: 19px }
+.connect { display: flex; justify-content: center; align-items: center; gap: 12px; min-height: 60px; border-radius: 30px; background: #fff; text-align: left; font-size: 16px; line-height: 1.2 }
+.connect .spotify { width: 32px; height: 32px }
+.connect b, .short b, .deck span b { display: block; font-size: 19px }
+.account { display: grid; grid-template-columns: 32px minmax(0, 1fr) 32px; align-items: center; gap: 12px; height: 60px; padding: 0 14px; border-radius: 30px; background: #fff; text-align: left; font-size: 16px; line-height: 1.2 }
+.account .spotify { width: 32px; height: 32px }
+.account b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 19px }
+.account > :last-child { width: 32px; height: 32px; padding: 8px; border-radius: 50%; background: var(--ground) }
 #note:empty { display: none }
-#played { display: flex; align-items: center; gap: 8px; padding-left: 18px; overflow: hidden }
+#played { flex: none; display: flex; align-items: center; gap: 8px; height: 40px; padding-left: 18px; border-radius: 20px; overflow: hidden; background: var(--blank); text-align: left; font-size: 15px; line-height: 1.2 }
+#played > span { flex: 1; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; white-space: nowrap }
+#played b { font-size: 17px }
 #played i { display: grid; grid-template-columns: repeat(4, 19px); gap: 2px }
 #played svg { display: block; height: 19px; background: rgb(255 255 255 / .55); animation: lay .5s cubic-bezier(.3, 1.5, .5, 1) backwards; animation-delay: calc(.5s + var(--k) * 70ms) }
 @container (max-height: 700px) { #home .panel { gap: 9px } }
-@container (max-width: 350px) { .connect b + span, #played b + span { display: none } }
+@container (max-width: 350px) { #played b + span { display: none } }
 #note { font-size: 17px }
-.account { display: grid; grid-template-columns: 24px minmax(0, 1fr) 26px; align-items: center; gap: 10px; padding: 0 8px }
-.account b { display: block }
-.account > :last-child { width: 26px; height: 26px; padding: 6px; border-radius: 50%; background: var(--ground) }
 dialog { width: 100%; max-width: 430px; margin: auto auto 0; padding: 32px 24px calc(20px + env(safe-area-inset-bottom)); border: 0; border-radius: 40px 40px 0 0; background: var(--ground); color: inherit; text-align: center }
 dialog[open] { display: flex; flex-direction: column; align-items: center; gap: 12px; animation: rise .4s cubic-bezier(.3, 1.2, .5, 1) }
 dialog::backdrop { background: rgb(23 63 58 / .55) }
@@ -170,7 +170,10 @@ dialog li b { display: block }
 #years section > div > div { position: relative; border-radius: 14px; overflow: hidden }
 #years button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 72px; padding: 4px 8px 4px 4px; border-radius: 14px; text-align: left; line-height: 1.15 }
 #years .on { background: #fff }
-#years .open-spotify { width: fit-content; margin: 0 8px 8px 72px; padding: 0 16px 0 8px; background: var(--ground); font-size: 17px }
+/* On the year's line, where there is always room, so that the row keeps its height. */
+#years a { position: absolute; top: 4px; right: 5px; display: flex; align-items: center; gap: 4px; height: 24px; padding: 0 6px 0 3px; border-radius: 12px; background: var(--ground); color: inherit }
+#years a::before { content: ''; position: absolute; inset: -10px -5px }
+#years a .spotify { width: 18px; height: 18px }
 #years .on::after { content: ''; position: absolute; inset: auto 0 0; height: 4px; background: var(--wine); transform: scaleX(var(--done, 0)); transform-origin: 0 }
 #years button > :last-child { min-width: 0; overflow-wrap: break-word }
 #years b { display: block; font: 400 24px/1 Federo, 'Gill Sans', sans-serif }
@@ -228,8 +231,8 @@ dialog li b { display: block }
       <p>Escolteu la cançó, digueu un any i gireu la rajola.</p>
       <button class="main" id="goOn" data-do="goOn" hidden>Continua la partida</button>
       <button class="main" id="juga" data-do="choose">Juga</button>
-      <button class="connect" id="connect" data-do="connect" hidden><svg class="spotify" aria-hidden="true"><use href="#spotify"></use></svg><span><b>Connecta Spotify</b><span>cançons senceres</span></span></button>
-      <button class="account" id="connected" data-do="account" hidden><svg class="spotify" aria-hidden="true"><use href="#spotify"></use></svg><span><b data-account>El teu compte</b><span class="said">Connectat a Spotify</span></span><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"></path></svg></button>
+      <button class="connect" id="connect" data-do="connect" hidden><svg class="spotify" aria-hidden="true"><use href="#spotify"></use></svg><span><b>Connecta Spotify</b>Per sentir les cançons senceres</span></button>
+      <button class="account" id="connected" data-do="account" hidden><svg class="spotify" aria-hidden="true"><use href="#spotify"></use></svg><span><b data-account>El teu compte</b>Connectat a Spotify</span><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"></path></svg></button>
       <button id="played" data-do="past" hidden><span><b>Partides jugades</b><span id="playedCount"></span></span><i id="playedTiles" aria-hidden="true"></i></button>
       <div id="note" role="status"></div>
     </div>

@@ -364,7 +364,7 @@ function timeline(title, ids, back) {
     part.lastElementChild.append(...list.filter(s => decade(s.year) === d).map(s => element(`<div><button data-do="again" data-id="${s.id}" aria-pressed="false">
       <span class="thumb"><img src="${s.cover}" alt="" width="64" height="64" loading="lazy"><svg viewBox="-9 -9 48 48" aria-hidden="true"><path d="${PLAY}"></path></svg></span>
       <span><b></b><strong></strong><small></small></span></button>
-      <a class="open-spotify" href="https://open.spotify.com/track/${s.id}" target="_blank" rel="noopener" hidden><svg class="spotify" aria-hidden="true"><use href="#spotify"></use></svg>Obre a Spotify</a></div>`, { b: s.year, strong: s.title, small: s.artist })));
+      <a href="https://open.spotify.com/track/${s.id}" target="_blank" rel="noopener" aria-label="Obre a Spotify" hidden><svg class="spotify" aria-hidden="true"><use href="#spotify"></use></svg><svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 10l8-8M4 2h6v6"></path></svg></a></div>`, { b: s.year, strong: s.title, small: s.artist })));
     return part;
   }));
   show('end');
