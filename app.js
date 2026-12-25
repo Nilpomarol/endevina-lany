@@ -1,9 +1,9 @@
-import { extend, newGame, pool, restore } from './game.js';
+import { extend, newGame, pool, remembered, restore } from './game.js';
 import { account, CLIENT_ID, finishSignIn, signedIn, signIn, signOut, wholeSongs } from './spotify.js';
 
 const $ = id => document.getElementById(id);
 const all = selector => document.querySelectorAll(selector);
-const SAVE = 'partida', CHOICE = 'tria';
+const SAVE = 'partida', CHOICE = 'tria', HEARD = 'sentides', NAME = 'compte';
 const CLIP = 30000;   // how much of each song the short mode plays, in ms
 const PLAY = 'M8 3l19 12L8 27z', PAUSE = 'M7 4h6v22H7zM17 4h6v22h-6z';
 
@@ -98,6 +98,10 @@ let from = 0, length = 0;   // the stretch of the song being played, in ms
 let placed, rewinding;      // short mode: times sent to its start; going back to it
 const song = (ahead = 0) => songs.find(s => s.id === game.order[game.at + ahead]);
 const save = () => localStorage.setItem(SAVE, JSON.stringify(game));
+const today = () => Math.floor(Date.now() / 864e5);
+function heardBefore() {
+  try { return remembered(JSON.parse(localStorage.getItem(HEARD)), today()); } catch { return {}; }
+}
 const clock = ms => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
 
 function show(id) {
@@ -267,6 +271,7 @@ function heard({ position, duration, isPaused, isBuffering }) {
     clearTimeout(waiting);
     state = 'on';
     silent = false;
+    localStorage.setItem(HEARD, JSON.stringify({ ...heardBefore(), [song().id]: today() }));
     preload();
   }
   const over = position >= from + length;
@@ -317,7 +322,7 @@ function describe() {
 // Shuffles a new game with the current choice and gets its first song ready.
 function deal() {
   if (!describe()) return;
-  game = newGame(songs, choice());
+  game = newGame(songs, choice(), heardBefore());
   load(cur, song());
 }
 
@@ -385,7 +390,10 @@ const actions = {
   connect() {
     if (CLIENT_ID) signIn(); else $('note').textContent = 'Encara falta el Client ID de Spotify a spotify.js.';
   },
+  account: () => $('sheet').showModal(),
+  stay: () => $('sheet').close(),
   disconnect() {
+    localStorage.removeItem(NAME);
     signOut();
     location.reload();
   },
@@ -423,7 +431,12 @@ addEventListener('online', () => { if (!$('trouble').hidden && $('retry').classN
 $('seek').addEventListener('input', () => { dragging = true; $('now').textContent = clock($('seek').value); });
 $('seek').addEventListener('change', () => { dragging = false; cur.ctl.seek(Math.round((from + Number($('seek').value)) / 1000)); });
 
+$('sheet').addEventListener('click', e => { if (e.target === $('sheet')) $('sheet').close(); });   // a tap outside it
+
 // ---- Start
+// The first page waits a moment for its fonts, or it would change size when they arrive.
+const fonts = Promise.race([Promise.all(['64px Federo', '500 18px "Alegreya Sans"', '700 18px "Alegreya Sans"'].map(f => document.fonts.load(f))).catch(() => {}),
+  new Promise(done => setTimeout(done, 1200))]);
 songs = await (await fetch('songs.json')).json();
 try {
   const last = JSON.parse(localStorage.getItem(CHOICE));
@@ -435,6 +448,15 @@ const entered = await finishSignIn();
 if (entered === false) $('note').textContent = "No s'ha pogut connectar amb Spotify. Torneu-ho a provar.";
 $('connect').hidden = signedIn();
 $('connected').hidden = !signedIn();
-if (signedIn()) account().then(name => { if (name) $('account').textContent = name; }, () => {});
+const named = name => { for (const el of all('[data-account]')) el.textContent = name; };
+if (signedIn()) {
+  if (!entered && localStorage.getItem(NAME)) named(localStorage.getItem(NAME));
+  account().then(name => {
+    if (!name) return;
+    named(name);
+    localStorage.setItem(NAME, name);
+  }, () => {});
+}
 if (signedIn()) useWhole(); else useEmbed();
+await fonts;
 home();

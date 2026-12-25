@@ -17,7 +17,7 @@
 :root { --ink: #173F3A; --ground: #E7ECE9; --wine: #7A2435; --blank: #D5DDD9 }
 * { box-sizing: border-box }
 [hidden] { display: none !important }
-html, body { height: 100%; margin: 0; background: var(--ground) }
+html, body { height: 100%; margin: 0; overflow: hidden; background: var(--ground) }
 body { color: var(--ink); font: 500 18px/1.35 'Alegreya Sans', 'Gill Sans', sans-serif; -webkit-text-size-adjust: 100% }
 h1, .year, .title { margin: 0; font-family: Federo, 'Gill Sans', sans-serif; font-weight: 400; text-wrap: balance }
 h1 { font-size: 40px; line-height: 1.06 }
@@ -27,7 +27,8 @@ button { transition: scale .3s cubic-bezier(.3, 1.8, .5, 1) }
 button:active:not(.card), .picks label:active, .tongues label:active { scale: .93 }
 :focus-visible { outline: 3px solid var(--wine); outline-offset: 3px }
 
-.app { position: relative; height: 100dvh; max-width: 430px; margin: auto; overflow: hidden; container-type: size }
+/* Pinned to the screen: the page itself never scrolls or changes height when the browser's bars come and go. */
+.app { position: fixed; inset: 0; max-width: 430px; margin: auto; overflow: hidden; container-type: size }
 /* Spotify's player shows title and cover and its links leave the app, so every screen covers it. */
 .player { position: absolute; inset: auto 10px 0; height: 152px }
 .screen { position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden auto; background: var(--ground);
@@ -55,11 +56,18 @@ button:active:not(.card), .picks label:active, .tongues label:active { scale: .9
 .connect b, .short b, .deck span b { display: block; font-size: 19px }
 #note:empty { display: none }
 #note { font-size: 17px }
-.linked { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 12px; padding: 6px 20px 6px 16px; border-radius: 30px; background: #fff; text-align: left; font-size: 16px; line-height: 1.2 }
-.linked .spotify { width: 32px; height: 32px; grid-row: span 2 }
-.linked span { grid-row: span 2 }
-.linked b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 19px }
-.linked .link { min-height: 34px; text-align: right }
+.account { display: grid; grid-template-columns: 32px minmax(0, 1fr) 32px; align-items: center; gap: 12px; height: 60px; padding: 0 14px; border-radius: 30px; background: #fff; text-align: left; font-size: 16px; line-height: 1.2 }
+.account .spotify { width: 32px; height: 32px }
+.account b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 19px }
+.account > :last-child { width: 32px; height: 32px; padding: 8px; border-radius: 50%; background: var(--ground) }
+#sheet { width: 100%; max-width: 430px; margin: auto auto 0; padding: 32px 24px calc(20px + env(safe-area-inset-bottom)); border: 0; border-radius: 40px 40px 0 0; background: var(--ground); color: inherit; text-align: center }
+#sheet[open] { display: flex; flex-direction: column; align-items: center; gap: 12px; animation: rise .4s cubic-bezier(.3, 1.2, .5, 1) }
+#sheet::backdrop { background: rgb(23 63 58 / .55) }
+#sheet .spotify { width: 56px; height: 56px }
+#sheet h2 { max-width: 100%; margin: 0; overflow: hidden; text-overflow: ellipsis; font: 400 34px/1.15 Federo, 'Gill Sans', sans-serif }
+#sheet p { margin-bottom: 12px; font-size: 18px }
+#sheet .leave { width: 100%; min-height: 64px; border-radius: 32px; box-shadow: inset 0 0 0 2px var(--wine); color: var(--wine); font-size: 22px; font-weight: 700 }
+@keyframes rise { from { transform: translateY(60%) } }
 .spotify { width: 24px; height: 24px; flex: none }
 
 #choose { --tile: min((100cqw - 56px) / 3, 11.8cqh) }
@@ -172,7 +180,7 @@ button:active:not(.card), .picks label:active, .tongues label:active { scale: .9
       <button class="main" id="goOn" data-do="goOn" hidden>Continua la partida</button>
       <button class="main" id="juga" data-do="choose">Juga</button>
       <button class="connect" id="connect" data-do="connect" hidden><svg class="spotify" aria-hidden="true"><use href="#spotify"></use></svg><span><b>Connecta Spotify</b>Per sentir les cançons senceres</span></button>
-      <div class="linked" id="connected" hidden><svg class="spotify" aria-hidden="true"><use href="#spotify"></use></svg><span>Spotify connectat<b id="account"></b></span><button class="link" data-do="connect">Canvia de compte</button><button class="link" data-do="disconnect">Desconnecta</button></div>
+      <button class="account" id="connected" data-do="account" hidden><svg class="spotify" aria-hidden="true"><use href="#spotify"></use></svg><span><b data-account>El teu compte</b>Connectat a Spotify</span><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"></path></svg></button>
       <div id="note" role="status"></div>
     </div>
   </main>
@@ -245,6 +253,14 @@ button:active:not(.card), .picks label:active, .tongues label:active { scale: .9
       <button class="main" data-do="choose">Torna a jugar</button>
     </div>
   </main>
+  <dialog id="sheet" aria-labelledby="who">
+    <svg class="spotify" aria-hidden="true"><use href="#spotify"></use></svg>
+    <h2 id="who" data-account>El teu compte</h2>
+    <p>Les cançons sonen amb aquest compte de Spotify.</p>
+    <button class="main" data-do="connect">Canvia de compte</button>
+    <button class="leave" data-do="disconnect">Desconnecta</button>
+    <button class="link" data-do="stay">Tanca</button>
+  </dialog>
 </div>
 
 <script type="module" src="app.js"></script>

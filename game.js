@@ -11,8 +11,14 @@ function shuffle(ids, random) {
   return ids;
 }
 
-export const newGame = (songs, choice, random = Math.random) =>
-  ({ order: shuffle(pool(songs, choice).map(s => s.id), random), at: 0, clip: choice.clip });
+// Songs already heard, as { id: day }, without those from more than three months ago.
+export const remembered = (heard, today) => Object.fromEntries(Object.entries(heard ?? {}).filter(([, day]) => today - day < 90));
+
+// Songs not heard lately go first. The others wait behind them, those of the oldest day first.
+export function newGame(songs, choice, heard = {}, random = Math.random) {
+  const day = id => heard[id] ?? -1;
+  return { order: shuffle(pool(songs, choice).map(s => s.id), random).sort((a, b) => day(a) - day(b)), at: 0, clip: choice.clip };
+}
 
 // A game never runs out: at the last song, all of them are shuffled again behind it.
 export function extend(game, random = Math.random) {
