@@ -55,7 +55,8 @@ button:active:not(.card), .picks label:active, .tongues label:active { scale: .9
 .connect .spotify { width: 32px; height: 32px }
 .connect b, .short b, .deck span b { display: block; font-size: 19px }
 #note:empty { display: none }
-#marked { margin: -4px 0 -6px }
+.links { display: flex; justify-content: center; gap: 24px; margin: -4px 0 -6px }
+.links:not(:has(> :not([hidden]))) { display: none }
 #note { font-size: 17px }
 .account { display: grid; grid-template-columns: 32px minmax(0, 1fr) 32px; align-items: center; gap: 12px; height: 60px; padding: 0 14px; border-radius: 30px; background: #fff; text-align: left; font-size: 16px; line-height: 1.2 }
 .account .spotify { width: 32px; height: 32px }
@@ -122,10 +123,12 @@ dialog li b { display: block }
 .face { position: absolute; inset: 0; border-radius: 12.5cqw; overflow: hidden; -webkit-backface-visibility: hidden; backface-visibility: hidden }
 .face > svg { position: absolute; inset: 0; width: 100%; height: 100% }
 .pill { position: absolute; left: 50%; bottom: 5cqw; transform: translateX(-50%); padding: 7px 20px 8px; border-radius: 22px; background: var(--ground); font-size: 19px; font-weight: 700; white-space: nowrap }
-.back { transform: rotateY(180deg); background: #fff; display: flex; flex-direction: column; justify-content: center; gap: 5cqw; padding: 0 8cqw 6cqw }
-.year { position: relative; font-size: 35cqw; line-height: .9; text-align: center }
+.back { transform: rotateY(180deg); background: #fff; display: flex; flex-direction: column; justify-content: center; gap: 4cqw; padding: 13cqw 8cqw 7cqw }
+#border { position: absolute; inset: 0 0 auto; display: grid; grid-template-columns: repeat(7, 1fr) }
+#border svg { display: block }
+.year { position: relative; font-size: 32cqw; line-height: .9; text-align: center }
 .song { position: relative; display: flex; align-items: center; gap: 4.5cqw; text-align: left }
-.cover { flex: none; width: 35cqw; height: 35cqw; border-radius: 4px; background: var(--blank) }
+.cover { flex: none; width: 32cqw; height: 32cqw; border-radius: 4px; background: var(--blank) }
 .words { display: flex; flex-direction: column; gap: 1.5cqw; min-width: 0; overflow-wrap: break-word }
 .title { font-size: 7.6cqw; line-height: 1.08 }
 .title.long { font-size: 6cqw }
@@ -147,22 +150,50 @@ dialog li b { display: block }
 #toggle { display: grid; place-items: center; flex: none; width: 64px; height: 64px; border-radius: 50%; background: var(--wine) }
 :disabled { opacity: .45; cursor: default }
 
+#end, #past { overflow: hidden }
+#end .head h1 { font-size: min(30px, 6.6cqw) }
+#end > p { margin: 0 auto 8px; font-size: 18px; text-align: center }
+#end #silence { color: var(--wine); font-weight: 700 }
+#silence:empty { display: none }
+#end .main { flex: none; margin-top: 12px }
+.scroll { flex: 1; min-height: 0; margin: 0 -20px; padding: 4px 20px; overflow: hidden auto }
+#years section { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 14px; padding: 8px 0 }
+#years h2 { position: sticky; top: 4px; align-self: start; display: grid; place-items: center; height: 72px; margin: 0; border-radius: 14px; overflow: hidden; font: 400 18px/1 Federo, 'Gill Sans', sans-serif; text-align: center; animation: lay .5s cubic-bezier(.3, 1.5, .5, 1) backwards; animation-delay: calc(var(--k) * 60ms) }
+#years h2 > * { grid-area: 1 / 1 }
+#years h2 span { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: var(--ground) }
+#years .long h2 span { font-size: 14px }
+#years button { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 72px; padding: 4px 8px 4px 4px; border-radius: 14px; overflow: hidden; text-align: left; line-height: 1.15 }
+#years button.on { background: #fff }
+#years button.on::after { content: ''; position: absolute; inset: auto 0 0; height: 4px; background: var(--wine); transform: scaleX(var(--done, 0)); transform-origin: 0 }
+#years button > :last-child { min-width: 0; overflow-wrap: break-word }
+#years b { display: block; font: 400 24px/1 Federo, 'Gill Sans', sans-serif }
+#years strong, #years small { display: block; font-size: 17px }
+#years small { font-size: 16px }
+.thumb { position: relative; flex: none; width: 64px; height: 64px }
+.thumb img { display: block; border-radius: 10px; background: var(--blank) }
+.thumb svg { position: absolute; inset: 14px; border-radius: 50%; background: var(--ground); fill: var(--ink) }
+.on .thumb svg { background: var(--wine); fill: #fff }
+.loading .thumb svg { animation: petal 1.2s ease-in-out infinite }
+#games button { display: block; width: 100%; margin-bottom: 12px; padding: 16px 18px; border-radius: 24px; background: #fff; text-align: left }
+#games b { display: block; font: 400 25px/1.15 Federo, 'Gill Sans', sans-serif }
+#games b::first-letter { text-transform: uppercase }
+#games i { display: grid; grid-template-columns: repeat(8, minmax(0, 34px)); gap: 3px; margin-top: 10px }
+#games svg { display: block; border-radius: 7px }
+
 .message { flex: 1 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; padding: 16px 0; text-align: center }
 .message svg { display: block; width: min(230px, 32cqh); border-radius: 34px }
 .message div { display: flex; flex-direction: column; gap: 14px }
 
 /* While a song sounds its tile moves, each design in its own way, on whichever face is showing. */
-#cardTile path { transform-box: view-box; transform-origin: 50px 50px; animation: 1.8s ease-in-out calc(var(--n) * .25s) infinite alternate paused }
-#cardTile .swell { animation-name: swell; animation-delay: 0s }
-#cardTile .edge { transform-origin: 50px 0; animation-name: grow }
-#cardTile .corner { transform-origin: 100px 0; animation-name: grow }
-#cardTile .dot { transform-box: fill-box; transform-origin: center; animation-name: grow }
-#cardTile .sway { animation: sway 4s ease-in-out infinite paused }
-#cardTile .spin { animation: spin 7s linear infinite paused }
-#cardTile .whirl { animation: whirl 7s linear infinite paused }
-#corners path { animation: grow 1.8s ease-in-out infinite alternate paused }
-#corners path + path { animation-delay: .5s }
-.playing #cardTile path, .playing #corners path { animation-play-state: running }
+:is(#cardTile, #border) path { transform-box: view-box; transform-origin: 50px 50px; animation: 1.8s ease-in-out calc(var(--n) * .25s) infinite alternate paused }
+:is(#cardTile, #border) .swell { animation-name: swell; animation-delay: 0s }
+:is(#cardTile, #border) .edge { transform-origin: 50px 0; animation-name: grow }
+:is(#cardTile, #border) .corner { transform-origin: 100px 0; animation-name: grow }
+:is(#cardTile, #border) .dot { transform-box: fill-box; transform-origin: center; animation-name: grow }
+:is(#cardTile, #border) .sway { animation: sway 4s ease-in-out infinite paused }
+:is(#cardTile, #border) .spin { animation: spin 7s linear infinite paused }
+:is(#cardTile, #border) .whirl { animation: whirl 7s linear infinite paused }
+.playing #cardTile path, .playing #border path { animation-play-state: running }
 @keyframes swell { to { transform: scale(1.12) } }
 @keyframes grow { to { transform: scale(1.32) } }
 @keyframes sway { 25% { transform: rotate(13deg) } 75% { transform: rotate(-13deg) } }
@@ -175,7 +206,7 @@ dialog li b { display: block }
 </style>
 </head>
 <body>
-<svg hidden><symbol id="spotify" viewBox="0 0 24 24"><path fill="#1ED760" d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"></path></symbol></svg>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="spotify" viewBox="0 0 24 24"><path fill="#1ED760" d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"></path></symbol></svg>
 
 <div class="app">
   <div class="player" inert><div></div></div>
@@ -184,7 +215,7 @@ dialog li b { display: block }
   <main class="screen" id="blank"></main>
 
   <main class="screen" id="home" hidden>
-    <div class="floor" aria-hidden="true"></div>
+    <div class="floor" id="floor" aria-hidden="true"></div>
     <div class="panel">
       <h1 aria-label="Endevina l'any"><span aria-hidden="true" style="--k:0">E</span><span aria-hidden="true" style="--k:1">n</span><span aria-hidden="true" style="--k:2">d</span><span aria-hidden="true" style="--k:3">e</span><span aria-hidden="true" style="--k:4">v</span><span aria-hidden="true" style="--k:5">i</span><span aria-hidden="true" style="--k:6">n</span><span aria-hidden="true" style="--k:7">a</span><br><span aria-hidden="true" style="--k:8">l</span><span aria-hidden="true" style="--k:9">'</span><span aria-hidden="true" style="--k:10">a</span><span aria-hidden="true" style="--k:11">n</span><span aria-hidden="true" style="--k:12">y</span></h1>
       <p>Escolteu la cançó, digueu un any i gireu la rajola.</p>
@@ -192,7 +223,7 @@ dialog li b { display: block }
       <button class="main" id="juga" data-do="choose">Juga</button>
       <button class="connect" id="connect" data-do="connect" hidden><svg class="spotify" aria-hidden="true"><use href="#spotify"></use></svg><span><b>Connecta Spotify</b>Per sentir les cançons senceres</span></button>
       <button class="account" id="connected" data-do="account" hidden><svg class="spotify" aria-hidden="true"><use href="#spotify"></use></svg><span><b data-account>El teu compte</b>Connectat a Spotify</span><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"></path></svg></button>
-      <button class="link" id="marked" data-do="review" hidden></button>
+      <div class="links"><button class="link" id="played" data-do="past" hidden>Partides jugades</button><button class="link" id="marked" data-do="review" hidden></button></div>
       <div id="note" role="status"></div>
     </div>
   </main>
@@ -229,7 +260,7 @@ dialog li b { display: block }
         <button class="card" id="card" data-do="flip">
           <span class="face"><svg id="cardTile" viewBox="0 0 100 100" aria-hidden="true"></svg><span class="pill" id="hint"></span></span>
           <span class="face back">
-            <svg id="corners" viewBox="0 0 100 100" aria-hidden="true"></svg>
+            <span id="border" aria-hidden="true"></span>
             <span class="year" id="year"></span>
             <span class="song"><img class="cover" id="cover" alt="" width="300" height="300"><span class="words"><span class="title" id="title"></span><span class="artist" id="artist"></span></span></span>
           </span>
@@ -259,12 +290,16 @@ dialog li b { display: block }
   </main>
 
   <main class="screen" id="end" hidden>
-    <div class="floor" aria-hidden="true"></div>
-    <div class="panel">
-      <h1>S'ha acabat la partida</h1>
-      <p>Heu escoltat <span id="heard"></span>.</p>
-      <button class="main" data-do="choose">Torna a jugar</button>
-    </div>
+    <div class="head"><button id="back" aria-label="Enrere"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4L7 13l9 9"></path></svg></button><h1 id="endTitle"></h1></div>
+    <p id="heard"></p>
+    <p id="silence" role="status"></p>
+    <div class="scroll" id="years"></div>
+    <button class="main" data-do="choose">Torna a jugar</button>
+  </main>
+
+  <main class="screen" id="past" hidden>
+    <div class="head"><button data-do="home" aria-label="Enrere"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4L7 13l9 9"></path></svg></button><h1>Partides jugades</h1></div>
+    <div class="scroll" id="games"></div>
   </main>
   <dialog id="sheet" aria-labelledby="who">
     <svg class="spotify" aria-hidden="true"><use href="#spotify"></use></svg>

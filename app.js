@@ -1,13 +1,13 @@
-import { asText, extend, marked, newGame, pool, remembered, restore } from './game.js';
+import { asText, byYear, decade, extend, marked, newGame, pool, record, remembered, restore } from './game.js';
 import { account, CLIENT_ID, finishSignIn, signedIn, signIn, signOut, wholeSongs } from './spotify.js';
 
 const $ = id => document.getElementById(id);
 const all = selector => document.querySelectorAll(selector);
-const SAVE = 'partida', CHOICE = 'tria', HEARD = 'sentides', NAME = 'compte', ERRORS = 'errors';
+const SAVE = 'partida', CHOICE = 'tria', HEARD = 'sentides', NAME = 'compte', ERRORS = 'errors', PAST = 'historial';
 const CLIP = 30000;   // how much of each song the short mode plays, in ms
 const PLAY = 'M8 3l19 12L8 27z', PAUSE = 'M7 4h6v22H7zM17 4h6v22h-6z';
 
-// ---- Tiles: a quarter pattern turned four times. The song's place in the game picks its look.
+// ---- Tiles: a quarter pattern turned four times. The first eight looks belong to the decades.
 // Each design has two shapes and the way each one moves while the song plays.
 const PETAL = 'M50 50C50 26 66 8 92 8C92 34 74 50 50 50z', LEAF = 'M50 0C61 10 61 22 50 32C39 22 39 10 50 0z';
 const SHAPES = [
@@ -26,16 +26,15 @@ const SHAPES = [
 ];
 const INKS = [['#173F3A', '#D9A441', '#C9D9DF'], ['#D9A441', '#7A2435', '#F3F5F2'], ['#F3F5F2', '#D9A441', '#7A2435'], ['#5E87A0', '#173F3A', '#F3F5F2'],
   ['#F3F5F2', '#8FB3C4', '#173F3A'], ['#7A2435', '#5E87A0', '#F3F5F2'], ['#173F3A', '#7A2435', '#D9A441']];
-const inks = k => INKS[k * 3 % INKS.length];
+const inks = k => INKS[(k * 3 + Math.floor(k / SHAPES.length)) % INKS.length];
 const turned = (d, attrs) => [0, 1, 2, 3].map(n => `<g transform="rotate(${n * 90} 50 50)"><path d="${d}" style="--n:${n}" ${attrs(n)}></path></g>`).join('');
 const solid = (d, ink, name) => turned(d, () => `class="${name}" fill="${ink}" stroke="${ink}" stroke-width=".3"`);
 function tile(k) {
   const [d1, d2, move1, move2] = SHAPES[(k * 5 + Math.floor(k / SHAPES.length)) % SHAPES.length], [a, b, ground] = inks(k);
   return `<path d="M0 0h100v100H0z" fill="${ground}"></path>${solid(d1, a, 'petal ' + move1)}${solid(d2, b, move2)}<circle cx="50" cy="50" r="7" fill="${ground}"></circle>`;
 }
-const FLOOR = 30;   // tiles that fit on the floor
-const BLANK = '<path d="M0 0h100v100H0z" fill="#D5DDD9"></path>';
-const tiles = laid => Array.from({ length: FLOOR }, (_, k) => `<svg viewBox="0 0 100 100" style="--k:${k}">${k < laid ? tile(k + 1) : BLANK}</svg>`).join('');
+const decadeTile = year => tile((decade(year) - 1950) / 10 + 1);
+const coverTile = at => tile(9 + at % 51);   // these 51 all differ, also from a decade's: on a covered card that would seem a hint
 $('broken').innerHTML = `<path d="M0 0h100v100H0z" fill="#C9D9DF"></path>${turned(PETAL, n => n === 2 ? 'fill="none" stroke="#173F3A" stroke-width=".8" stroke-dasharray="2 2"' : 'fill="#173F3A"')}${solid(LEAF, '#D9A441', '')}<circle cx="50" cy="50" r="7" fill="#C9D9DF"></circle>`;
 
 // ---- Small touches
@@ -93,9 +92,10 @@ stayAwake();
 let songs = [], game;
 let state = 'loading';      // loading, tap (needs a tap to sound), on (has sounded)
 let silent = true;          // no sound heard yet from the current song
-let paused = true, dragging = false, waiting;
+let paused = true, dragging = false, waiting, giveUp;
 let from = 0, length = 0;   // the stretch of the song being played, in ms
 let placed, rewinding;      // short mode: times sent to its start; going back to it
+let replay;                 // the song played again from a timeline, with its row
 const song = (ahead = 0) => songs.find(s => s.id === game.order[game.at + ahead]);
 const save = () => localStorage.setItem(SAVE, JSON.stringify(game));
 const today = () => Math.floor(Date.now() / 864e5);
@@ -108,9 +108,9 @@ function errors() {
 const clock = ms => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
 
 function show(id) {
+  if (id !== 'end') hush();
   for (const s of all('.screen')) s.hidden = s.id !== id;
   for (const c of all('[data-count]')) c.textContent = game.at + 1;
-  for (const f of all(`#${id} .floor`)) f.innerHTML = tiles(id === 'home' ? FLOOR : game.at + 1);
 }
 
 function flip(open) {
@@ -122,6 +122,11 @@ function flip(open) {
   drawFlag();
   if (open) $('link').href = 'https://open.spotify.com/track/' + s.id; else $('link').removeAttribute('href');
 }
+
+function past() {
+  try { return JSON.parse(localStorage.getItem(PAST)) ?? []; } catch { return []; }
+}
+const keep = count => localStorage.setItem(PAST, JSON.stringify(record(past(), game, count)));
 
 function drawFlag() {
   const why = errors()[song().id];
@@ -142,13 +147,21 @@ function draw() {
   $('card').classList.toggle('playing', state === 'on' && !paused);
   $('toggleIcon').setAttribute('d', paused && !loading ? PLAY : PAUSE);
   $('toggle').setAttribute('aria-label', paused ? 'Reprodueix' : 'Posa en pausa');
+  if (!replay) return;
+  const { row } = replay;
+  row.className = loading ? 'on loading' : 'on';
+  row.setAttribute('aria-pressed', !paused);
+  row.querySelector('path').setAttribute('d', paused && !loading ? PLAY : PAUSE);
+  row.style.setProperty('--done', silent ? 0 : $('seek').value / length);
 }
 
 // ---- Players: one plays the current song while the other gets the next one ready.
 const players = [...all('.player')].map(el => ({ el, id: null, ready: false, ctl: null }));
 let cur = players[0], api, whole;   // whole: the signed-in player, which then does all the playing
 const uri = id => 'spotify:track:' + id;
-const startOf = s => game.clip ? Math.round(s.seconds * .3) : 0;   // in seconds; past the intro, towards the chorus
+const clipped = () => game.clip && !replay;
+const startOf = s => clipped() ? Math.round(s.seconds * .3) : 0;   // in seconds; past the intro, towards the chorus
+const listening = () => replay || !$('play').hidden;
 
 function load(p, s) {
   if (!s || p.id === s.id) return;
@@ -168,13 +181,16 @@ function create(p) {
     ctl.addListener('ready', () => {
       p.ready = true;
       if (p !== cur) return;
-      if (state === 'loading' && !$('play').hidden) ctl.play(); else preload();
+      if (state !== 'loading' || !listening()) return preload();
+      ctl.play();
+      expectSound();
     });
     ctl.addListener('playback_started', () => {
-      if (p !== cur || !p.ready || state !== 'loading' || $('play').hidden) return;
+      if (p !== cur || !p.ready || state !== 'loading' || !listening()) return;
       state = 'on';   // positions only come once a second, so do not wait for one to say it plays
       paused = false;
       draw();
+      expectSound();
     });
     ctl.addListener('playback_update', e => p === cur && heard(e.data));
     // Spotify marks its frame lazy, and since we cover it the browser can put off loading a song for many seconds.
@@ -202,7 +218,7 @@ function useWhole() {
   whole = wholeSongs({
     ready(on) {
       cur.ready = on;
-      if (on && state === 'loading' && !$('play').hidden) cur.ctl.play();
+      if (on && state === 'loading' && listening()) cur.ctl.play();
     },
     heard,
     fail(kind) {
@@ -212,7 +228,7 @@ function useWhole() {
       $('note').textContent = 'Aquest navegador només pot posar fragments. Proveu amb Chrome, Edge o Safari.';
     }
   });
-  cur.ctl = { ...whole, play: () => whole.play(game.order.slice(game.at, game.at + 50), startOf(song())) };
+  cur.ctl = { ...whole, play: () => whole.play(replay ? [replay.id] : game.order.slice(game.at, game.at + 50), startOf(song())) };
 }
 
 function useEmbed() {
@@ -230,6 +246,7 @@ const TROUBLES = {
   expired: ['Torneu a entrar a Spotify', 'La sessió ha caducat. La partida continuarà on era.', 'enter', 'previews']
 };
 function trouble(kind) {
+  if (replay) return hush('Aquesta cançó no sona ara mateix. Toqueu-la per tornar-ho a provar.');
   clearTimeout(waiting);
   cur.ctl?.pause();
   const [what, why, first, second] = TROUBLES[kind];
@@ -243,30 +260,29 @@ function trouble(kind) {
   show('trouble');
 }
 
+// Counts again from each step the player gets through, since a slow connection is no reason to give up.
 function expectSound(otherwise) {
   clearTimeout(waiting);
-  const giveUp = () => !navigator.onLine || !cur.ready ? trouble('offline') : otherwise();
+  if (otherwise) giveUp = () => !navigator.onLine || !cur.ready ? trouble('offline') : otherwise();
   waiting = setTimeout(() => {   // one more try before saying anything
     const slow = !cur.ready;
-    if (!slow) cur.ctl.play(); else if (!whole) renew(cur);
+    if (!slow) cur.ctl.play(); else if (!whole) api ? renew(cur) : useEmbed();   // or Spotify's script itself never came
     waiting = setTimeout(giveUp, slow ? 9000 : 3000);
   }, 5000);
 }
 
 // Shows the current song's card and starts it.
 function play() {
-  const s = song(), [a, b] = inks(game.at + 1);
+  const s = song();
   extend(game);
+  game.start ??= Date.now();
   save();
+  if (game.at) keep(game.at);   // without the current song, which may still be covered
   if (!navigator.onLine) return trouble('offline');
-  state = 'loading';
-  silent = paused = true;
-  placed = 0;
-  rewinding = false;
   $('card').classList.add('still');   // no turning animation here: it would show the next answer
   flip(false);
-  $('cardTile').innerHTML = tile(game.at + 1);
-  $('corners').innerHTML = [0, 90, 180, 270].map(r => `<g class="corner" transform="rotate(${r} 50 50)"><path d="M0 0H13A13 13 0 0 1 0 13z" fill="${a === '#F3F5F2' ? '#173F3A' : a}"></path><path d="M0 0H8A8 8 0 0 1 0 8z" fill="${b}"></path></g>`).join('');
+  $('cardTile').innerHTML = coverTile(game.at);
+  $('border').innerHTML = `<svg viewBox="0 0 100 100">${decadeTile(s.year)}</svg>`.repeat(7);
   $('year').textContent = s.year;
   $('title').textContent = s.title;
   $('title').classList.toggle('long', s.title.length > 24);
@@ -276,21 +292,29 @@ function play() {
   $('now').textContent = '0:00';
   $('total').textContent = '–:––';
   show('play');
-  draw();
   if (!calm) document.querySelector('.stage').animate([{ transform: 'rotate(-90deg) scale(.3)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 520, easing: 'cubic-bezier(.3, 1.4, .5, 1)' });
+  start(s, () => { state = 'tap'; draw(); });
+}
+
+function start(s, otherwise) {
+  state = 'loading';
+  silent = paused = true;
+  placed = 0;
+  rewinding = false;
+  draw();
   whole?.touch();
   const holder = players.find(p => p.id === s.id) ?? cur;
   if (holder !== cur) cur.ctl?.pause();
   cur = holder;
   load(cur, s);
   if (cur.ready) cur.ctl.play();
-  expectSound(() => { state = 'tap'; draw(); });
+  expectSound(otherwise);
 }
 
 function heard({ position, duration, isPaused, isBuffering }) {
-  if (!cur.ready || $('play').hidden) return;
+  if (!cur.ready || !listening()) return;
   // Without signing in Spotify only sends its own short preview, which is then the whole stretch.
-  const start = startOf(song()) * 1000, short = game.clip && duration >= start + CLIP;
+  const start = startOf(song()) * 1000, short = clipped() && duration >= start + CLIP;
   from = short ? start : 0;
   length = short ? CLIP : duration;
   if (silent) {
@@ -300,8 +324,8 @@ function heard({ position, duration, isPaused, isBuffering }) {
     clearTimeout(waiting);
     state = 'on';
     silent = false;
-    localStorage.setItem(HEARD, JSON.stringify({ ...heardBefore(), [song().id]: today() }));
-    preload();
+    localStorage.setItem(HEARD, JSON.stringify({ ...heardBefore(), [(replay ?? song()).id]: today() }));
+    if (!replay) preload();
   }
   const over = position >= from + length;
   if (rewinding && over) return;
@@ -315,6 +339,46 @@ function heard({ position, duration, isPaused, isBuffering }) {
   }
   $('total').textContent = clock(length);
   draw();
+}
+
+// ---- Timelines: the songs of a game by year, which can be played again
+const amount = list => list.length === 1 ? '1 cançó' : `${list.length} cançons`;
+const stretch = list => list[0].year === list.at(-1).year ? `del ${list[0].year}` : `del ${list[0].year} al ${list.at(-1).year}`;
+const decadesOf = list => [...new Set(list.map(s => decade(s.year)))];
+function element(html, texts) {
+  const box = document.createElement('div');
+  box.innerHTML = html;
+  for (const [selector, text] of Object.entries(texts)) box.querySelector(selector).textContent = text;
+  return box.firstElementChild;
+}
+
+function timeline(title, ids, back) {
+  const list = byYear(songs, ids);
+  $('endTitle').textContent = title;
+  $('heard').textContent = `${amount(list)}, ${stretch(list)}. Toqueu una cançó per tornar-la a sentir.`;
+  $('back').dataset.do = back;
+  $('years').replaceChildren(...decadesOf(list).map((d, k) => {
+    const label = decades.find(b => Number(b.value) === d).parentElement.textContent.trim();
+    const part = element(`<section style="--k:${k}"${label.length > 4 ? ' class="long"' : ''}><h2><svg viewBox="0 0 100 100" aria-hidden="true">${decadeTile(d)}</svg><span></span></h2><div></div></section>`, { span: label });
+    part.lastElementChild.append(...list.filter(s => decade(s.year) === d).map(s => element(`<button data-do="again" data-id="${s.id}" aria-pressed="false">
+      <span class="thumb"><img src="${s.cover}" alt="" width="64" height="64" loading="lazy"><svg viewBox="-9 -9 48 48" aria-hidden="true"><path d="${PLAY}"></path></svg></span>
+      <span><b></b><strong></strong><small></small></span></button>`, { b: s.year, strong: s.title, small: s.artist })));
+    return part;
+  }));
+  show('end');
+  $('years').scrollTop = 0;
+}
+
+// Stops the song being played again.
+function hush(why = '') {
+  $('silence').textContent = why;
+  if (!replay) return;
+  clearTimeout(waiting);
+  cur.ctl?.pause();
+  replay.row.className = '';
+  replay.row.setAttribute('aria-pressed', false);
+  replay.row.querySelector('path').setAttribute('d', PLAY);
+  replay = null;
 }
 
 // ---- Choosing what to play
@@ -378,6 +442,7 @@ form.addEventListener('submit', e => {
 
 let saved;
 function home() {
+  hush();   // before the player gets another song
   saved = restore(localStorage.getItem(SAVE), songs);
   $('goOn').hidden = !saved;
   $('juga').className = saved ? 'second' : 'main';
@@ -387,9 +452,12 @@ function home() {
   } else deal();
   const wrong = marked(songs, errors()).length;
   $('marked').hidden = !wrong;
-  $('marked').textContent = wrong === 1 ? '1 cançó per revisar' : `${wrong} cançons per revisar`;
+  $('marked').textContent = `${wrong} per revisar`;
+  $('played').hidden = !past().length;
   show('home');
 }
+
+const dated = (when, weekday) => when.toLocaleDateString('ca', { weekday, day: 'numeric', month: 'long' });
 
 const actions = {
   goOn: play,
@@ -483,8 +551,28 @@ const actions = {
     clearTimeout(waiting);
     cur.ctl?.pause();
     localStorage.removeItem(SAVE);
-    show('end');
-    $('heard').textContent = game.at ? `${game.at + 1} cançons` : '1 cançó';
+    const count = game.at + !silent;   // the current song counts once it has sounded
+    if (!count) return home();
+    keep(count);
+    timeline("S'ha acabat la partida", game.order.slice(0, count), 'home');
+  },
+  again(row) {
+    if (replay?.row === row) return state === 'on' && !silent ? actions.toggle() : undefined;
+    hush();
+    replay = { ...songs.find(s => s.id === row.dataset.id), row };
+    start(replay, () => trouble('song'));
+  },
+  past() {
+    $('games').replaceChildren(...past().flatMap(g => {
+      const list = byYear(songs, g.songs), when = new Date(g.start);
+      return list.length ? element(`<button data-do="open" data-start="${g.start}"><b></b><span></span><i aria-hidden="true">${decadesOf(list).map(d => `<svg viewBox="0 0 100 100">${decadeTile(d)}</svg>`).join('')}</i></button>`,
+        { b: dated(when, 'long'), span: `${when.toLocaleTimeString('ca', { hour: 'numeric', minute: '2-digit' })}, ${amount(list)} ${stretch(list)}` }) : [];
+    }));
+    show('past');
+  },
+  open(row) {
+    const g = past().find(g => g.start === Number(row.dataset.start));
+    timeline(dated(new Date(g.start)), g.songs, 'past');
   },
   retry() {
     if (!navigator.onLine) return;
@@ -526,5 +614,6 @@ if (signedIn()) {
   }, () => {});
 }
 if (signedIn()) useWhole(); else useEmbed();
+$('floor').innerHTML = Array.from({ length: 30 }, (_, k) => `<svg viewBox="0 0 100 100" style="--k:${k}">${tile(k + 1)}</svg>`).join('');
 await fonts;
 home();

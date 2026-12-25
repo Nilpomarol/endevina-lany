@@ -102,7 +102,10 @@ export function wholeSongs({ ready, heard, fail }) {
     async play(ids, seconds) {
       const track = last?.track_window.current_track, again = wanted === ids[0] && isTrack(track, wanted);
       wanted = ids[0];
-      if (again) return quietly(sdk.resume());
+      if (again) {
+        if (last.duration - last.position < 2000) await quietly(sdk.seek(seconds * 1000));   // it had finished
+        return quietly(sdk.resume());
+      }
       stale = track?.id;
       if (isTrack(last?.track_window.next_tracks[0], wanted)) {
         await quietly(sdk.nextTrack());
