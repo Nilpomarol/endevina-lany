@@ -149,17 +149,18 @@ function draw() {
   $('toggle').setAttribute('aria-label', paused ? 'Reprodueix' : 'Posa en pausa');
   if (!replay) return;
   const { row } = replay;
-  row.className = loading ? 'on loading' : 'on';
+  row.parentElement.className = loading ? 'on loading' : 'on';
+  row.nextElementSibling.hidden = false;
   row.setAttribute('aria-pressed', !paused);
   row.querySelector('path').setAttribute('d', paused && !loading ? PLAY : PAUSE);
-  row.style.setProperty('--done', silent ? 0 : $('seek').value / length);
+  row.parentElement.style.setProperty('--done', silent ? 0 : $('seek').value / length);
 }
 
 // ---- Players: one plays the current song while the other gets the next one ready.
 const players = [...all('.player')].map(el => ({ el, id: null, ready: false, ctl: null }));
 let cur = players[0], api, whole;   // whole: the signed-in player, which then does all the playing
 const uri = id => 'spotify:track:' + id;
-const clipped = () => game.clip && !replay;
+const clipped = () => game.clip || replay;   // timelines only play fragments
 const startOf = s => clipped() ? Math.round(s.seconds * .3) : 0;   // in seconds; past the intro, towards the chorus
 const listening = () => replay || !$('play').hidden;
 
@@ -228,7 +229,7 @@ function useWhole() {
       $('note').textContent = 'Aquest navegador només pot posar fragments. Proveu amb Chrome, Edge o Safari.';
     }
   });
-  cur.ctl = { ...whole, play: () => whole.play(replay ? [replay.id] : game.order.slice(game.at, game.at + 50), startOf(song())) };
+  cur.ctl = { ...whole, play: () => whole.play(replay ? [replay.id] : game.order.slice(game.at, game.at + 50), startOf(replay ?? song())) };
 }
 
 function useEmbed() {
@@ -314,12 +315,12 @@ function start(s, otherwise) {
 function heard({ position, duration, isPaused, isBuffering }) {
   if (!cur.ready || !listening()) return;
   // Without signing in Spotify only sends its own short preview, which is then the whole stretch.
-  const start = startOf(song()) * 1000, short = clipped() && duration >= start + CLIP;
+  const start = startOf(replay ?? song()) * 1000, short = clipped() && duration >= start + CLIP;
   from = short ? start : 0;
   length = short ? CLIP : duration;
   if (silent) {
     if (isPaused) return;
-    if (position < from - 1500 && placed++ < 3) return cur.ctl.seek(from / 1000);
+    if ((position < from - 1500 || short && position > from + length - 500) && placed++ < 3) return cur.ctl.seek(from / 1000);
     if (isBuffering || !position) return;
     clearTimeout(waiting);
     state = 'on';
@@ -355,14 +356,15 @@ function element(html, texts) {
 function timeline(title, ids, back) {
   const list = byYear(songs, ids);
   $('endTitle').textContent = title;
-  $('heard').textContent = `${amount(list)}, ${stretch(list)}. Toqueu una cançó per tornar-la a sentir.`;
+  $('heard').textContent = `${amount(list)}, ${stretch(list)}. Toqueu una cançó per sentir-ne un fragment.`;
   $('back').dataset.do = back;
   $('years').replaceChildren(...decadesOf(list).map((d, k) => {
     const label = decades.find(b => Number(b.value) === d).parentElement.textContent.trim();
     const part = element(`<section style="--k:${k}"${label.length > 4 ? ' class="long"' : ''}><h2><svg viewBox="0 0 100 100" aria-hidden="true">${decadeTile(d)}</svg><span></span></h2><div></div></section>`, { span: label });
-    part.lastElementChild.append(...list.filter(s => decade(s.year) === d).map(s => element(`<button data-do="again" data-id="${s.id}" aria-pressed="false">
+    part.lastElementChild.append(...list.filter(s => decade(s.year) === d).map(s => element(`<div><button data-do="again" data-id="${s.id}" aria-pressed="false">
       <span class="thumb"><img src="${s.cover}" alt="" width="64" height="64" loading="lazy"><svg viewBox="-9 -9 48 48" aria-hidden="true"><path d="${PLAY}"></path></svg></span>
-      <span><b></b><strong></strong><small></small></span></button>`, { b: s.year, strong: s.title, small: s.artist })));
+      <span><b></b><strong></strong><small></small></span></button>
+      <a class="open-spotify" href="https://open.spotify.com/track/${s.id}" target="_blank" rel="noopener" hidden><svg class="spotify" aria-hidden="true"><use href="#spotify"></use></svg>Obre a Spotify</a></div>`, { b: s.year, strong: s.title, small: s.artist })));
     return part;
   }));
   show('end');
@@ -375,7 +377,8 @@ function hush(why = '') {
   if (!replay) return;
   clearTimeout(waiting);
   cur.ctl?.pause();
-  replay.row.className = '';
+  replay.row.parentElement.className = '';
+  replay.row.nextElementSibling.hidden = true;
   replay.row.setAttribute('aria-pressed', false);
   replay.row.querySelector('path').setAttribute('d', PLAY);
   replay = null;
@@ -451,9 +454,12 @@ function home() {
     load(cur, song());
   } else deal();
   const wrong = marked(songs, errors()).length;
-  $('marked').hidden = !wrong;
-  $('marked').textContent = `${wrong} per revisar`;
-  $('played').hidden = !past().length;
+  const games = past(), heard = songs.filter(s => games.some(g => g.songs.includes(s.id)));
+  $('played').hidden = !games.length && !wrong;
+  $('playedCount').textContent = games.length === 1 ? '1 partida' : games.length ? `${games.length} partides` : `${wrong} per revisar`;
+  // A mosaic with a place for each decade, filled in once a song of it has been heard.
+  const found = decadesOf(heard);
+  $('playedTiles').innerHTML = decades.map((b, k) => `<svg viewBox="0 0 100 100" style="--k:${k}">${found.includes(Number(b.value)) ? decadeTile(b.value) : ''}</svg>`).join('');
   show('home');
 }
 
@@ -523,7 +529,7 @@ const actions = {
   forget() {
     localStorage.removeItem(ERRORS);
     actions.stay();
-    home();
+    actions.past();
   },
   disconnect() {
     localStorage.removeItem(NAME);
@@ -563,6 +569,10 @@ const actions = {
     start(replay, () => trouble('song'));
   },
   past() {
+    const wrong = marked(songs, errors()).length;
+    if (!past().length && !wrong) return home();
+    $('marked').hidden = !wrong;
+    $('marked').textContent = wrong === 1 ? '1 cançó per revisar' : `${wrong} cançons per revisar`;
     $('games').replaceChildren(...past().flatMap(g => {
       const list = byYear(songs, g.songs), when = new Date(g.start);
       return list.length ? element(`<button data-do="open" data-start="${g.start}"><b></b><span></span><i aria-hidden="true">${decadesOf(list).map(d => `<svg viewBox="0 0 100 100">${decadeTile(d)}</svg>`).join('')}</i></button>`,
