@@ -1,5 +1,5 @@
 import { extend, newGame, pool, restore } from './game.js';
-import { CLIENT_ID, finishSignIn, signedIn, signIn, signOut, wholeSongs } from './spotify.js';
+import { account, CLIENT_ID, finishSignIn, signedIn, signIn, signOut, wholeSongs } from './spotify.js';
 
 const $ = id => document.getElementById(id);
 const all = selector => document.querySelectorAll(selector);
@@ -385,7 +385,6 @@ const actions = {
   connect() {
     if (CLIENT_ID) signIn(); else $('note').textContent = 'Encara falta el Client ID de Spotify a spotify.js.';
   },
-  other: () => signIn(true),
   disconnect() {
     signOut();
     location.reload();
@@ -436,5 +435,6 @@ const entered = await finishSignIn();
 if (entered === false) $('note').textContent = "No s'ha pogut connectar amb Spotify. Torneu-ho a provar.";
 $('connect').hidden = signedIn();
 $('connected').hidden = !signedIn();
+if (signedIn()) account().then(name => { if (name) $('account').textContent = name; }, () => {});
 if (signedIn()) useWhole(); else useEmbed();
 home();

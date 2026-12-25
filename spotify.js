@@ -12,13 +12,14 @@ export const challenge = async verifier => base64(new Uint8Array(await crypto.su
 export const signedIn = () => !!read(KEY)?.refresh;
 export const signOut = () => localStorage.removeItem(KEY);
 
-export async function signIn(chooseAccount) {
+// Always stops at Spotify's own page, or it would quietly take the account this browser used last.
+export async function signIn() {
   const random = () => base64(crypto.getRandomValues(new Uint8Array(48)));
   const verifier = random(), state = random();
   localStorage.setItem(PENDING, JSON.stringify({ verifier, state }));
   location.assign('https://accounts.spotify.com/authorize?' + new URLSearchParams({
     client_id: CLIENT_ID, response_type: 'code', redirect_uri: here(), scope: SCOPES, state,
-    code_challenge_method: 'S256', code_challenge: await challenge(verifier), show_dialog: !!chooseAccount
+    code_challenge_method: 'S256', code_challenge: await challenge(verifier), show_dialog: true
   }));
 }
 
@@ -47,6 +48,13 @@ function token() {
   if (!t) return Promise.reject(new Error('signed out'));
   if (Date.now() < t.until - 60000) return Promise.resolve(t.access);
   return renewing ??= ask({ grant_type: 'refresh_token', refresh_token: t.refresh }).finally(() => { renewing = null; });
+}
+
+// The name of the connected account, or nothing when Spotify does not say.
+export async function account() {
+  const answer = await fetch('https://api.spotify.com/v1/me', { headers: { Authorization: 'Bearer ' + await token() } });
+  const me = answer.ok ? await answer.json() : {};
+  return me.display_name || me.id;
 }
 
 // The player for whole songs. `heard` gets the same reports as from the embedded player.

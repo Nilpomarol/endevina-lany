@@ -55,7 +55,11 @@ button:active:not(.card), .picks label:active, .tongues label:active { scale: .9
 .connect b, .short b, .deck span b { display: block; font-size: 19px }
 #note:empty { display: none }
 #note { font-size: 17px }
-.credit { display: flex; justify-content: center; align-items: center; gap: 8px; min-height: 44px; font-size: 17px }
+.linked { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 12px; padding: 6px 20px 6px 16px; border-radius: 30px; background: #fff; text-align: left; font-size: 16px; line-height: 1.2 }
+.linked .spotify { width: 32px; height: 32px; grid-row: span 2 }
+.linked span { grid-row: span 2 }
+.linked b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 19px }
+.linked .link { min-height: 34px; text-align: right }
 .spotify { width: 24px; height: 24px; flex: none }
 
 #choose { --tile: min((100cqw - 56px) / 3, 11.8cqh) }
@@ -168,7 +172,7 @@ button:active:not(.card), .picks label:active, .tongues label:active { scale: .9
       <button class="main" id="goOn" data-do="goOn" hidden>Continua la partida</button>
       <button class="main" id="juga" data-do="choose">Juga</button>
       <button class="connect" id="connect" data-do="connect" hidden><svg class="spotify" aria-hidden="true"><use href="#spotify"></use></svg><span><b>Connecta Spotify</b>Per sentir les cançons senceres</span></button>
-      <div class="credit" id="connected" hidden><svg class="spotify" aria-hidden="true"><use href="#spotify"></use></svg>Spotify connectat<button class="link" data-do="disconnect">Desconnecta</button></div>
+      <div class="linked" id="connected" hidden><svg class="spotify" aria-hidden="true"><use href="#spotify"></use></svg><span>Spotify connectat<b id="account"></b></span><button class="link" data-do="connect">Canvia de compte</button><button class="link" data-do="disconnect">Desconnecta</button></div>
       <div id="note" role="status"></div>
     </div>
   </main>
@@ -228,7 +232,7 @@ button:active:not(.card), .picks label:active, .tongues label:active { scale: .9
     <div class="message" role="alert"><svg id="broken" viewBox="0 0 100 100" aria-hidden="true"></svg><div><h1 id="what"></h1><p id="why"></p></div></div>
     <button data-do="next" id="skip">Cançó següent</button>
     <button data-do="connect" id="enter">Entra a Spotify</button>
-    <button data-do="other" id="other">Entra amb un altre compte</button>
+    <button data-do="connect" id="other">Entra amb un altre compte</button>
     <button data-do="retry" id="retry">Torna-ho a provar</button>
     <button data-do="disconnect" id="previews">Continua amb fragments</button>
   </main>
