@@ -70,7 +70,8 @@ button:active:not(.card), .picks label:active, .tongues label:active { scale: .9
 @keyframes rise { from { transform: translateY(60%) } }
 .spotify { width: 24px; height: 24px; flex: none }
 
-#choose { --tile: min((100cqw - 56px) / 3, 11.8cqh) }
+/* As wide as the screen allows, or as tall as fits: everything else on this page takes 364px. */
+#choose { --tile: max(60px, min((100cqw - 56px) / 3, (100cqh - 364px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) / 3)) }
 #choice { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: space-between; align-items: center; gap: 8px; text-align: center }
 .head { position: relative; display: grid; place-items: center; min-height: 52px; padding: 0 44px; margin-bottom: 8px }
 .head h1 { font-size: min(30px, 7.6cqw); white-space: nowrap }
