@@ -1,0 +1,356 @@
+import { extend, newGame, pool, restore } from './game.js';
+import { CLIENT_ID, finishSignIn, signedIn, signIn, signOut, wholeSongs } from './spotify.js';
+
+const $ = id => document.getElementById(id);
+const all = selector => document.querySelectorAll(selector);
+const SAVE = 'partida', CHOICE = 'tria';
+const CLIP = 30000;   // how much of each song the short mode plays, in ms
+const PLAY = 'M8 3l19 12L8 27z', PAUSE = 'M7 4h6v22H7zM17 4h6v22h-6z';
+
+// ---- Tiles: a quarter pattern turned four times. The song's place in the game picks its look.
+const PETAL = 'M50 50C50 26 66 8 92 8C92 34 74 50 50 50z', LEAF = 'M50 0C61 10 61 22 50 32C39 22 39 10 50 0z';
+const SHAPES = [
+  [PETAL, LEAF],
+  ['M18 0A32 32 0 0 0 82 0z', 'M50 50C52 34 62 24 80 20C76 38 66 48 50 50z'],
+  ['M50 0A50 50 0 0 1 100 50H78A28 28 0 0 0 50 22z', 'M100 0V20A20 20 0 0 1 80 0z'],
+  ['M50 50A25 25 0 0 1 50 0H100A50 50 0 0 1 50 50z', 'M64 19a8 8 0 1 0 16 0a8 8 0 1 0 -16 0z'],
+  ['M50 50V12L61 25H75V39L88 50z', 'M100 0V27L73 0z'],
+  ['M50 50V0H100z', 'M77 33a7 7 0 1 0 14 0a7 7 0 1 0 -14 0z'],
+  ['M50 3L97 50H79L50 21z', 'M100 0V24A24 24 0 0 1 76 0zM50 50V33L67 50z'],
+  ['M50 50L37 27L50 4L63 27z', 'M100 0V36A36 36 0 0 1 64 0H75A25 25 0 0 0 100 25z'],
+  ['M50 0Q94 6 100 50Q56 44 50 0z', 'M50 46Q40 34 50 18Q60 34 50 46z'],
+  ['M31 27a19 19 0 1 0 38 0a19 19 0 1 0 -38 0z', 'M100 0C85 2 76 11 72 28C89 24 98 15 100 0z'],
+  ['M50 50L91 0H100V9z', 'M33 0A17 17 0 0 0 67 0z'],
+  ['M50 50L45 7H55zM50 50L76.9 16.1L83.9 23.1z', 'M100 0V15A15 15 0 0 1 85 0z']
+];
+const INKS = [['#173F3A', '#D9A441', '#C9D9DF'], ['#D9A441', '#7A2435', '#F3F5F2'], ['#F3F5F2', '#D9A441', '#7A2435'], ['#5E87A0', '#173F3A', '#F3F5F2'],
+  ['#F3F5F2', '#8FB3C4', '#173F3A'], ['#7A2435', '#5E87A0', '#F3F5F2'], ['#173F3A', '#7A2435', '#D9A441']];
+const inks = k => INKS[k * 3 % INKS.length];
+const turned = (d, attrs) => [0, 1, 2, 3].map(n => `<g transform="rotate(${n * 90} 50 50)"><path d="${d}" style="--n:${n}" ${attrs(n)}></path></g>`).join('');
+const solid = (d, ink, name) => turned(d, () => `class="${name}" fill="${ink}" stroke="${ink}" stroke-width=".3"`);
+function tile(k) {
+  const [d1, d2] = SHAPES[(k * 5 + Math.floor(k / SHAPES.length)) % SHAPES.length], [a, b, ground] = inks(k);
+  return `<path d="M0 0h100v100H0z" fill="${ground}"></path>${solid(d1, a, 'petal')}${solid(d2, b, '')}<circle cx="50" cy="50" r="7" fill="${ground}"></circle>`;
+}
+const FLOOR = 30;   // tiles that fit on the floor
+const BLANK = '<path d="M0 0h100v100H0z" fill="#D5DDD9"></path>';
+const tiles = laid => Array.from({ length: FLOOR }, (_, k) => `<svg viewBox="0 0 100 100">${k < laid ? tile(k + 1) : BLANK}</svg>`).join('');
+$('broken').innerHTML = `<path d="M0 0h100v100H0z" fill="#C9D9DF"></path>${turned(PETAL, n => n === 2 ? 'fill="none" stroke="#173F3A" stroke-width=".8" stroke-dasharray="2 2"' : 'fill="#173F3A"')}${solid(LEAF, '#D9A441', '')}<circle cx="50" cy="50" r="7" fill="#C9D9DF"></circle>`;
+
+// ---- State
+let songs = [], game;
+let state = 'loading';      // loading, tap (needs a tap to sound), on (has sounded)
+let silent = true;          // no sound heard yet from the current song
+let paused = true, dragging = false, waiting;
+let from = 0, length = 0;   // the stretch of the song being played, in ms
+let placed, rewinding;      // short mode: times sent to its start; going back to it
+const song = (ahead = 0) => songs.find(s => s.id === game.order[game.at + ahead]);
+const save = () => localStorage.setItem(SAVE, JSON.stringify(game));
+const clock = ms => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
+
+function show(id) {
+  for (const s of all('.screen')) s.hidden = s.id !== id;
+  for (const c of all('[data-count]')) c.textContent = game.at + 1;
+  for (const f of all(`#${id} .floor`)) f.innerHTML = tiles(id === 'home' ? FLOOR : game.at + 1);
+}
+
+function flip(open) {
+  const s = song();
+  $('card').classList.toggle('open', open);
+  $('card').setAttribute('aria-label', open ? `${s.year}, ${s.title}, ${s.artist}. Toca per tapar la carta` : 'Carta tapada. Toca per girar-la');
+  $('linkName').textContent = open ? 'Obre a Spotify' : 'Spotify';
+  // The link would give the song away, so it only works once the card is revealed.
+  if (open) $('link').href = 'https://open.spotify.com/track/' + s.id; else $('link').removeAttribute('href');
+}
+
+function draw() {
+  const loading = state === 'loading';
+  $('hint').textContent = loading ? 'Carregant la cançó…' : state === 'tap' ? 'Toca per escoltar-la' : 'Toca per girar-la';
+  $('cardTile').classList.toggle('loading', loading);
+  $('listen').hidden = state !== 'tap' || $('card').classList.contains('open');
+  $('seek').disabled = $('toggle').disabled = state !== 'on' || silent;
+  $('card').classList.toggle('playing', state === 'on' && !paused);
+  $('toggleIcon').setAttribute('d', paused && !loading ? PLAY : PAUSE);
+  $('toggle').setAttribute('aria-label', paused ? 'Reprodueix' : 'Posa en pausa');
+}
+
+// ---- Players: one plays the current song while the other gets the next one ready.
+const players = [...all('.player')].map(el => ({ el, id: null, ready: false, ctl: null }));
+let cur = players[0], api, whole;   // whole: the signed-in player, which then does all the playing
+const uri = id => 'spotify:track:' + id;
+const startOf = s => game.clip ? Math.round(s.seconds * .3) : 0;   // in seconds; past the intro, towards the chorus
+
+function load(p, s) {
+  if (!s || p.id === s.id) return;
+  p.id = s.id;
+  if (whole) return;
+  p.ready = false;
+  if (p.ctl) p.ctl.loadUri(uri(s.id)); else create(p);
+}
+
+function create(p) {
+  if (!api || p.made) return;
+  const first = p.made = p.id;
+  api.createController(p.el.firstElementChild, { uri: uri(first), width: '100%', height: 152 }, ctl => {
+    p.ctl = ctl;
+    ctl.addListener('ready', () => {
+      p.ready = true;
+      if (p !== cur) return;
+      if (state === 'loading' && !$('play').hidden) ctl.play(); else preload();
+    });
+    ctl.addListener('playback_started', () => {
+      if (p !== cur || !p.ready || state !== 'loading' || $('play').hidden) return;
+      state = 'on';   // positions only come once a second, so do not wait for one to say it plays
+      paused = false;
+      draw();
+    });
+    ctl.addListener('playback_update', e => p === cur && heard(e.data));
+    // Spotify marks its frame lazy, and since we cover it the browser can put off loading a song for many seconds.
+    p.el.querySelector('iframe').loading = 'eager';
+    if (p.id !== first) ctl.loadUri(uri(p.id));
+  });
+}
+
+function preload() {
+  const s = song(1);
+  if (!s) return;
+  if (!whole) load(players.find(p => p !== cur), s);
+  new Image().src = s.cover;
+}
+
+function useWhole() {
+  whole = wholeSongs({
+    ready(on) {
+      cur.ready = on;
+      if (on && state === 'loading' && !$('play').hidden) cur.ctl.play();
+    },
+    heard,
+    fail(kind) {
+      if (kind !== 'browser') return trouble(kind);
+      cur.ctl = whole = null;   // this browser cannot play protected music
+      useEmbed();
+      $('note').textContent = 'Aquest navegador només pot posar fragments. Proveu amb Chrome, Edge o Safari.';
+    }
+  });
+  cur.ctl = { ...whole, play: () => whole.play(game.order.slice(game.at, game.at + 50), startOf(song())) };
+}
+
+function useEmbed() {
+  window.onSpotifyIframeApiReady = ready => { api = ready; create(cur); };
+  const script = document.createElement('script');
+  script.src = 'https://open.spotify.com/embed/iframe-api/v1';
+  document.body.append(script);
+}
+
+// ---- Playing
+const TROUBLES = {
+  offline: ['No hi ha connexió', 'Comproveu el wifi o les dades mòbils. La partida continuarà on era.', 'retry'],
+  song: ['Aquesta cançó no sona', 'Spotify no la pot reproduir ara mateix. La podeu saltar i continuar jugant.', 'skip', 'retry'],
+  premium: ['Cal un compte Premium', 'Aquest compte de Spotify no pot reproduir cançons senceres aquí.', 'other', 'previews'],
+  expired: ['Torneu a entrar a Spotify', 'La sessió ha caducat. La partida continuarà on era.', 'enter', 'previews']
+};
+function trouble(kind) {
+  clearTimeout(waiting);
+  cur.ctl?.pause();
+  const [what, why, first, second] = TROUBLES[kind];
+  $('what').textContent = what;
+  $('why').textContent = why;
+  for (const b of all('#trouble > button')) {
+    b.hidden = b.id !== first && b.id !== second;
+    b.className = b.id === first ? 'main' : 'quiet';
+  }
+  all('#trouble .top')[0].hidden = first === 'other' || first === 'enter';
+  show('trouble');
+}
+
+function expectSound(seconds, otherwise) {
+  clearTimeout(waiting);
+  waiting = setTimeout(() => !navigator.onLine || !cur.ready ? trouble('offline') : otherwise(), seconds * 1000);
+}
+
+// Shows the current song's card and starts it.
+function play() {
+  const s = song(), [a, b] = inks(game.at + 1);
+  extend(game);
+  save();
+  if (!navigator.onLine) return trouble('offline');
+  state = 'loading';
+  silent = paused = true;
+  placed = 0;
+  rewinding = false;
+  $('card').classList.add('still');   // no turning animation here: it would show the next answer
+  flip(false);
+  $('cardTile').innerHTML = tile(game.at + 1);
+  $('corners').innerHTML = [0, 90, 180, 270].map(r => `<g class="corner" transform="rotate(${r} 50 50)"><path d="M0 0H13A13 13 0 0 1 0 13z" fill="${a === '#F3F5F2' ? '#173F3A' : a}"></path><path d="M0 0H8A8 8 0 0 1 0 8z" fill="${b}"></path></g>`).join('');
+  $('year').textContent = s.year;
+  $('title').textContent = s.title;
+  $('title').classList.toggle('long', s.title.length > 24);
+  $('artist').textContent = s.artist;
+  $('cover').src = s.cover;
+  $('seek').value = 0;
+  $('now').textContent = '0:00';
+  $('total').textContent = '–:––';
+  show('play');
+  draw();
+  whole?.touch();
+  const holder = players.find(p => p.id === s.id) ?? cur;
+  if (holder !== cur) cur.ctl?.pause();
+  cur = holder;
+  load(cur, s);
+  if (cur.ready) cur.ctl.play();
+  expectSound(8, () => { state = 'tap'; draw(); });
+}
+
+function heard({ position, duration, isPaused, isBuffering }) {
+  if (!cur.ready || $('play').hidden) return;
+  // Without signing in Spotify only sends its own short preview, which is then the whole stretch.
+  const start = startOf(song()) * 1000, short = game.clip && duration >= start + CLIP;
+  from = short ? start : 0;
+  length = short ? CLIP : duration;
+  if (silent) {
+    if (isPaused) return;
+    if (position < from - 1500 && placed++ < 3) return cur.ctl.seek(from / 1000);
+    if (isBuffering || !position) return;
+    clearTimeout(waiting);
+    state = 'on';
+    silent = false;
+    preload();
+  }
+  const over = position >= from + length;
+  if (rewinding && over) return;
+  rewinding = false;
+  if (short && over && !isPaused) cur.ctl.pause();
+  paused = isPaused || position > from + length - 500;   // at the end the embedded player stops without saying so
+  if (!dragging) {
+    $('seek').max = length;
+    $('seek').value = position - from;
+    $('now').textContent = clock(Math.min(length, Math.max(0, position - from)));
+  }
+  $('total').textContent = clock(length);
+  draw();
+}
+
+// ---- Choosing what to play
+const form = $('choice'), decades = [...form.querySelectorAll('[name=decade]')], languages = [...form.querySelectorAll('[name=language]')];
+const values = boxes => boxes.filter(b => b.checked).map(b => b.value);
+const choice = () => ({ decades: values(decades).map(Number), languages: values(languages), clip: form.clip.checked });
+decades.forEach((box, k) => { box.nextElementSibling.innerHTML = tile(k + 1); });
+function describe() {
+  const chosen = pool(songs, choice());
+  $('begin').disabled = !chosen.length;
+  const years = chosen.map(s => s.year);
+  $('many').textContent = chosen.length;
+  $('span').textContent = chosen.length ? `del ${Math.min(...years)} al ${Math.max(...years)}` : 'Trieu una dècada i un idioma';
+  $('every').textContent = decades.every(b => b.checked) ? 'Cap' : 'Totes';
+  return chosen.length;
+}
+
+// Shuffles a new game with the current choice and gets its first song ready.
+function deal() {
+  if (!describe()) return;
+  game = newGame(songs, choice());
+  load(cur, song());
+}
+
+let settling;
+form.addEventListener('change', () => {
+  localStorage.setItem(CHOICE, JSON.stringify(choice()));
+  describe();
+  clearTimeout(settling);
+  settling = setTimeout(deal, 400);   // several taps in a row load one song, not one each
+});
+form.addEventListener('submit', e => {
+  e.preventDefault();
+  clearTimeout(settling);
+  deal();
+  play();
+});
+
+let saved;
+function home() {
+  saved = restore(localStorage.getItem(SAVE), songs);
+  $('goOn').hidden = !saved;
+  $('juga').className = saved ? 'second' : 'main';
+  if (saved) {
+    game = saved;
+    load(cur, song());
+  } else deal();
+  show('home');
+}
+
+const actions = {
+  goOn: play,
+  choose() {
+    show('choose');
+    deal();
+  },
+  home() {
+    clearTimeout(settling);
+    home();
+  },
+  every() {
+    const on = !decades.every(b => b.checked);
+    for (const b of decades) b.checked = on;
+    form.dispatchEvent(new Event('change'));
+  },
+  flip() {
+    $('card').classList.remove('still');
+    flip(!$('card').classList.contains('open'));
+    draw();
+  },
+  connect() {
+    if (CLIENT_ID) signIn(); else $('note').textContent = 'Encara falta el Client ID de Spotify a spotify.js.';
+  },
+  other: () => signIn(true),
+  disconnect() {
+    signOut();
+    location.reload();
+  },
+  listen() {
+    whole?.touch();
+    state = 'loading';
+    draw();
+    cur.ctl?.play();
+    expectSound(8, () => trouble('song'));
+  },
+  toggle() {
+    if (!paused || Number($('seek').value) < length - 1600) return cur.ctl.togglePlay();
+    rewinding = true;
+    cur.ctl.seek(from / 1000);
+    cur.ctl.resume();
+  },
+  next() {
+    game.at++;
+    play();
+  },
+  finish() {
+    clearTimeout(waiting);
+    cur.ctl?.pause();
+    localStorage.removeItem(SAVE);
+    show('end');
+    $('heard').textContent = game.at ? `${game.at + 1} cançons` : '1 cançó';
+  },
+  retry() {
+    if (!navigator.onLine) return;
+    if (api || whole) play(); else location.reload();   // the game is saved
+  }
+};
+document.addEventListener('click', e => actions[e.target.closest('[data-do]')?.dataset.do]?.());
+addEventListener('online', () => { if (!$('trouble').hidden && $('retry').className === 'main') actions.retry(); });
+$('seek').addEventListener('input', () => { dragging = true; $('now').textContent = clock($('seek').value); });
+$('seek').addEventListener('change', () => { dragging = false; cur.ctl.seek(Math.round((from + Number($('seek').value)) / 1000)); });
+
+// ---- Start
+songs = await (await fetch('songs.json')).json();
+try {
+  const last = JSON.parse(localStorage.getItem(CHOICE));
+  for (const box of decades) box.checked = last.decades.includes(Number(box.value));
+  for (const box of languages) box.checked = last.languages.includes(box.value);
+  form.clip.checked = last.clip;
+} catch { form.reset(); }   // nothing chosen before
+const entered = await finishSignIn();
+if (entered === false) $('note').textContent = "No s'ha pogut connectar amb Spotify. Torneu-ho a provar.";
+$('connect').hidden = signedIn();
+$('connected').hidden = !signedIn();
+if (signedIn()) useWhole(); else useEmbed();
+home();

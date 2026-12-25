@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#E7ECE9">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Endevina l'any">
+<title>Endevina l'any</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/192.png">
+<link rel="apple-touch-icon" href="icons/180.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Federo&family=Alegreya+Sans:wght@500;700&display=swap">
+<style>
+:root { --ink: #173F3A; --ground: #E7ECE9; --wine: #7A2435; --blank: #D5DDD9 }
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+html, body { height: 100%; margin: 0; background: var(--ground) }
+body { color: var(--ink); font: 500 18px/1.35 'Alegreya Sans', 'Gill Sans', sans-serif; -webkit-text-size-adjust: 100% }
+h1, .year, .title { margin: 0; font-family: Federo, 'Gill Sans', sans-serif; font-weight: 400; text-wrap: balance }
+h1 { font-size: 40px; line-height: 1.06 }
+p { margin: 0; font-size: 21px; text-wrap: balance }
+button { border: 0; padding: 0; background: none; color: inherit; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation }
+:focus-visible { outline: 3px solid var(--wine); outline-offset: 3px }
+
+.app { position: relative; height: 100dvh; max-width: 430px; margin: auto; overflow: hidden; container-type: size }
+/* Spotify's player shows title and cover and its links leave the app, so every screen covers it. */
+.player { position: absolute; inset: auto 10px 0; height: 152px }
+.screen { position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden auto; background: var(--ground);
+  padding: calc(12px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom)) }
+
+.main { width: 100%; min-height: 64px; border-radius: 32px; background: var(--ink); color: #fff; font-size: 22px; font-weight: 700 }
+.quiet { width: 100%; min-height: 56px; font-size: 20px }
+.quiet, .link { font-weight: 700; text-decoration: underline; text-underline-offset: 5px }
+
+.floor { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; position: absolute; inset: 0 0 auto }
+.floor svg { display: block; width: 100%; border-radius: 14px }
+.panel { position: relative; flex: none; display: flex; flex-direction: column; justify-content: flex-end; gap: 14px; margin: auto -20px calc(-24px - env(safe-area-inset-bottom));
+  min-height: calc(100cqh - 120cqw + 48px); padding: 56px 24px calc(22px + env(safe-area-inset-bottom)); background: var(--ground); border-radius: 50% 50% 0 0 / 74px 74px 0 0; text-align: center }
+.panel h1 { font-size: 48px }
+#home .panel { min-height: 63cqh; justify-content: flex-start }
+#home h1 { font-size: min(64px, 9cqh); line-height: 1 }
+#home p { margin-bottom: auto; padding-bottom: 8px }
+.second { width: 100%; min-height: 64px; border-radius: 32px; background: #D9A441; font-size: 22px; font-weight: 700 }
+.connect { display: flex; justify-content: center; align-items: center; gap: 12px; min-height: 60px; border-radius: 30px; background: #fff; text-align: left; font-size: 16px; line-height: 1.2 }
+.connect .spotify { width: 32px; height: 32px }
+.connect b, .short b, .deck span b { display: block; font-size: 19px }
+#note:empty { display: none }
+#note { font-size: 17px }
+.credit { display: flex; justify-content: center; align-items: center; gap: 8px; min-height: 44px; font-size: 17px }
+.spotify { width: 24px; height: 24px; flex: none }
+
+#choose { --tile: min((100cqw - 56px) / 3, 11.8cqh) }
+#choice { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: space-between; align-items: center; gap: 8px; text-align: center }
+.head { position: relative; display: grid; place-items: center; min-height: 52px; padding: 0 44px; margin-bottom: 8px }
+.head h1 { font-size: min(30px, 7.6cqw); white-space: nowrap }
+.head button { position: absolute; left: -10px; width: 44px; height: 44px; display: grid; place-items: center }
+.tongues { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px }
+.tongues label { position: relative; -webkit-tap-highlight-color: transparent }
+.tongues input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer }
+.tongues span { display: grid; place-items: center; min-height: 48px; border-radius: 24px; background: var(--blank); font-weight: 700; font-size: 19px; transition: background .2s, color .2s }
+.tongues :checked + span { background: var(--ink); color: #fff }
+.tongues :focus-visible + span { outline: 3px solid var(--wine); outline-offset: 2px }
+.short { display: flex; justify-content: space-between; align-items: center; padding: 8px 18px; border-radius: 24px; background: #fff; text-align: left; font-size: 16px; line-height: 1.2; cursor: pointer; -webkit-tap-highlight-color: transparent }
+.short input { appearance: none; -webkit-appearance: none; flex: none; width: 58px; height: 34px; margin: 0; border-radius: 17px; background: #B4C0BB; cursor: pointer; transition: background .2s }
+.short input::before { content: ''; display: block; width: 26px; height: 26px; margin: 4px; border-radius: 50%; background: radial-gradient(circle, var(--wine) 0 4px, #fff 4.5px); transition: transform .2s }
+.short input:checked { background: var(--wine) }
+.short input:checked::before { transform: translateX(24px) }
+.deck { display: flex; justify-content: center; align-items: center; gap: 12px; text-align: left; font-size: 16px; line-height: 1.2 }
+#many { font: 400 48px/1 Federo, 'Gill Sans', sans-serif; font-variant-numeric: tabular-nums }
+.tongues, .short { width: min(100%, max(280px, var(--tile) * 3 + 16px)) }
+.picks { display: grid; grid-template-columns: repeat(3, var(--tile)); grid-auto-rows: var(--tile); gap: 8px }
+.picks label, .every { position: relative; display: grid; place-items: center; border-radius: 18px; overflow: hidden; background: var(--blank); -webkit-tap-highlight-color: transparent }
+.picks input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; z-index: 1 }
+.picks svg { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .2s }
+.picks :checked + svg { opacity: 1 }
+.picks span { position: relative; display: grid; place-items: center; width: calc(var(--tile) * .64); height: calc(var(--tile) * .64); border-radius: 50%; background: var(--ground); font: 400 calc(var(--tile) * .25)/1 Federo, 'Gill Sans', sans-serif }
+.picks .words span { font-size: calc(var(--tile) * .17); padding: 0 calc(var(--tile) * .1) }
+.picks label:has(:focus-visible) { outline: 3px solid var(--wine); outline-offset: 2px }
+.every { background: none; box-shadow: inset 0 0 0 2px var(--ink); font-weight: 700; font-size: 20px }
+
+.top { display: flex; justify-content: space-between; align-items: center; min-height: 44px; font-weight: 700 }
+.link { min-height: 44px }
+.table { flex: 1 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 12px 0 }
+.stage { position: relative; width: min(100%, 370px, 52cqh); min-width: 250px; aspect-ratio: 1; perspective: 1400px; container-type: inline-size }
+.card { display: block; position: relative; width: 100%; height: 100%; border-radius: 12.5cqw; transform-style: preserve-3d; transition: transform .6s cubic-bezier(.3, .1, .2, 1) }
+.card.open { transform: rotateY(180deg) }
+.card.still { transition: none }
+.face { position: absolute; inset: 0; border-radius: 12.5cqw; overflow: hidden; -webkit-backface-visibility: hidden; backface-visibility: hidden }
+.face > svg { position: absolute; inset: 0; width: 100%; height: 100% }
+.pill { position: absolute; left: 50%; bottom: 5cqw; transform: translateX(-50%); padding: 7px 20px 8px; border-radius: 22px; background: var(--ground); font-size: 19px; font-weight: 700; white-space: nowrap }
+.back { transform: rotateY(180deg); background: #fff; display: flex; flex-direction: column; justify-content: center; gap: 5cqw; padding: 0 8cqw }
+.year { position: relative; font-size: 35cqw; line-height: .9; text-align: center }
+.song { position: relative; display: flex; align-items: center; gap: 4.5cqw; text-align: left }
+.cover { flex: none; width: 35cqw; height: 35cqw; border-radius: 4px; background: var(--blank) }
+.words { display: flex; flex-direction: column; gap: 1.5cqw; min-width: 0; overflow-wrap: break-word }
+.title { font-size: 7.6cqw; line-height: 1.08 }
+.title.long { font-size: 6cqw }
+.artist { font-size: 5.4cqw; line-height: 1.15 }
+.listen { position: absolute; left: 50%; top: 50%; width: 120px; height: 120px; transform: translate(-50%, -50%); display: grid; place-items: center; border: 8px solid var(--ground); border-radius: 50%; background: var(--wine) }
+
+.controls { display: flex; flex-direction: column }
+#seek { width: 100%; height: 44px; margin: 0; accent-color: var(--ink) }
+.times { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; font-size: 16px; font-variant-numeric: tabular-nums }
+.times span:not(.name) { min-width: 40px }
+.times > :last-child { text-align: right }
+.open-spotify { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px 0 12px; border-radius: 22px; background: #fff; color: #191414; font-weight: 700; text-decoration: none }
+.buttons { display: flex; align-items: center; gap: 12px }
+.buttons .main { flex: 1; width: auto }
+#toggle { display: grid; place-items: center; flex: none; width: 64px; height: 64px; border-radius: 50%; background: var(--wine) }
+:disabled { opacity: .45; cursor: default }
+
+.message { flex: 1 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; padding: 16px 0; text-align: center }
+.message svg { display: block; width: min(230px, 32cqh); border-radius: 34px }
+.message div { display: flex; flex-direction: column; gap: 14px }
+
+/* While a song sounds the pattern breathes, on whichever face is showing. */
+.petal { transform-box: view-box; transform-origin: 50px 50px }
+.petal, .corner path { animation: breathe 1.8s ease-in-out infinite alternate paused }
+.playing .petal, .playing .corner path { animation-play-state: running }
+@keyframes breathe { to { scale: 1.09 } }
+.loading .petal { animation: petal 1.6s ease-in-out infinite; animation-delay: calc(var(--n) * .2s) }
+@keyframes petal { 50% { opacity: .2 } }
+@media (prefers-reduced-motion: reduce) { .card, .short input::before { transition: none } .petal, .loading .petal, .corner path { animation: none } }
+</style>
+</head>
+<body>
+<svg hidden><symbol id="spotify" viewBox="0 0 24 24"><path fill="#1ED760" d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"></path></symbol></svg>
+
+<div class="app">
+  <div class="player" inert><div></div></div>
+  <div class="player" inert><div></div></div>
+
+  <main class="screen" id="blank"></main>
+
+  <main class="screen" id="home" hidden>
+    <div class="floor" aria-hidden="true"></div>
+    <div class="panel">
+      <h1>Endevina l'any</h1>
+      <p>Escolteu la cançó, digueu un any i gireu la rajola.</p>
+      <button class="main" id="goOn" data-do="goOn" hidden>Continua la partida</button>
+      <button class="main" id="juga" data-do="choose">Juga</button>
+      <button class="connect" id="connect" data-do="connect" hidden><svg class="spotify" aria-hidden="true"><use href="#spotify"></use></svg><span><b>Connecta Spotify</b>Per sentir les cançons senceres</span></button>
+      <div class="credit" id="connected" hidden><svg class="spotify" aria-hidden="true"><use href="#spotify"></use></svg>Spotify connectat<button class="link" data-do="disconnect">Desconnecta</button></div>
+      <div id="note" role="status"></div>
+    </div>
+  </main>
+
+  <main class="screen" id="choose" hidden>
+    <div class="head"><button data-do="home" aria-label="Enrere"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4L7 13l9 9"></path></svg></button><h1>Què voleu escoltar?</h1></div>
+    <form id="choice">
+      <div class="picks" role="group" aria-label="Dècades">
+          <label class="words"><input type="checkbox" name="decade" value="1950" checked><svg viewBox="0 0 100 100" aria-hidden="true"></svg><span>fins al 59</span></label>
+          <label><input type="checkbox" name="decade" value="1960" checked><svg viewBox="0 0 100 100" aria-hidden="true"></svg><span>60</span></label>
+          <label><input type="checkbox" name="decade" value="1970" checked><svg viewBox="0 0 100 100" aria-hidden="true"></svg><span>70</span></label>
+          <label><input type="checkbox" name="decade" value="1980" checked><svg viewBox="0 0 100 100" aria-hidden="true"></svg><span>80</span></label>
+          <label><input type="checkbox" name="decade" value="1990" checked><svg viewBox="0 0 100 100" aria-hidden="true"></svg><span>90</span></label>
+          <label><input type="checkbox" name="decade" value="2000" checked><svg viewBox="0 0 100 100" aria-hidden="true"></svg><span>2000</span></label>
+          <label><input type="checkbox" name="decade" value="2010" checked><svg viewBox="0 0 100 100" aria-hidden="true"></svg><span>2010</span></label>
+          <label><input type="checkbox" name="decade" value="2020" checked><svg viewBox="0 0 100 100" aria-hidden="true"></svg><span>2020</span></label>
+          <button type="button" class="every" id="every" data-do="every"></button>
+      </div>
+      <div class="tongues" role="group" aria-label="Idiomes">
+          <label><input type="checkbox" name="language" value="ca" checked><span>Català</span></label>
+          <label><input type="checkbox" name="language" value="es" checked><span>Castellà</span></label>
+          <label><input type="checkbox" name="language" value="en" checked><span>Anglès</span></label>
+      </div>
+      <label class="short"><span><b>Només 30 segons</b>de cada cançó</span><input type="checkbox" role="switch" name="clip"></label>
+      <div class="deck" role="status"><b id="many"></b><span><b>cançons per jugar</b><span id="span"></span></span></div>
+      <button class="main" id="begin">Comença la partida</button>
+    </form>
+  </main>
+
+  <main class="screen" id="play" hidden>
+    <div class="top"><span>Cançó <span data-count></span></span><button class="link" data-do="finish">Acaba</button></div>
+    <div class="table">
+      <div class="stage">
+        <button class="card" id="card" data-do="flip">
+          <span class="face"><svg id="cardTile" viewBox="0 0 100 100" aria-hidden="true"></svg><span class="pill" id="hint"></span></span>
+          <span class="face back">
+            <svg id="corners" viewBox="0 0 100 100" aria-hidden="true"></svg>
+            <span class="year" id="year"></span>
+            <span class="song"><img class="cover" id="cover" alt="" width="300" height="300"><span class="words"><span class="title" id="title"></span><span class="artist" id="artist"></span></span></span>
+          </span>
+        </button>
+        <button class="listen" id="listen" data-do="listen" aria-label="Escolta la cançó" hidden><svg width="46" height="46" viewBox="0 0 30 30" aria-hidden="true"><path d="M8 3l19 12L8 27z" fill="#fff"></path></svg></button>
+      </div>
+    </div>
+    <div class="controls">
+      <input type="range" id="seek" aria-label="Posició a la cançó" min="0" max="1" value="0">
+      <div class="times"><span id="now"></span><a class="open-spotify" id="link" target="_blank" rel="noopener"><svg class="spotify" aria-hidden="true"><use href="#spotify"></use></svg><span class="name" id="linkName"></span></a><span id="total"></span></div>
+      <div class="buttons">
+        <button id="toggle" data-do="toggle"><svg width="28" height="28" viewBox="0 0 30 30" aria-hidden="true"><path id="toggleIcon" fill="#fff"></path></svg></button>
+        <button class="main" data-do="next">Cançó següent</button>
+      </div>
+    </div>
+  </main>
+
+  <main class="screen" id="trouble" hidden>
+    <div class="top"><span>Cançó <span data-count></span></span><button class="link" data-do="finish">Acaba</button></div>
+    <div class="message" role="alert"><svg id="broken" viewBox="0 0 100 100" aria-hidden="true"></svg><div><h1 id="what"></h1><p id="why"></p></div></div>
+    <button data-do="next" id="skip">Cançó següent</button>
+    <button data-do="connect" id="enter">Entra a Spotify</button>
+    <button data-do="other" id="other">Entra amb un altre compte</button>
+    <button data-do="retry" id="retry">Torna-ho a provar</button>
+    <button data-do="disconnect" id="previews">Continua amb fragments</button>
+  </main>
+
+  <main class="screen" id="end" hidden>
+    <div class="floor" aria-hidden="true"></div>
+    <div class="panel">
+      <h1>S'ha acabat la partida</h1>
+      <p>Heu escoltat <span id="heard"></span>.</p>
+      <button class="main" data-do="choose">Torna a jugar</button>
+    </div>
+  </main>
+</div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
