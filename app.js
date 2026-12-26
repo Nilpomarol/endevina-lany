@@ -7,7 +7,7 @@ const SAVE = 'partida', CHOICE = 'tria', HEARD = 'sentides', NAME = 'compte', ER
 const CLIP = 30000;   // how much of each song the short mode plays, in ms
 const PLAY = 'M8 3l19 12L8 27z', PAUSE = 'M7 4h6v22H7zM17 4h6v22h-6z';
 
-// ---- Tiles: a quarter pattern turned four times. The first eight looks belong to the decades.
+// ---- Tiles: a quarter pattern turned four times. The song's place in the game picks its look.
 // Each design has two shapes and the way each one moves while the song plays.
 const PETAL = 'M50 50C50 26 66 8 92 8C92 34 74 50 50 50z', LEAF = 'M50 0C61 10 61 22 50 32C39 22 39 10 50 0z';
 const SHAPES = [
@@ -33,8 +33,31 @@ function tile(k) {
   const [d1, d2, move1, move2] = SHAPES[(k * 5 + Math.floor(k / SHAPES.length)) % SHAPES.length], [a, b, ground] = inks(k);
   return `<path d="M0 0h100v100H0z" fill="${ground}"></path>${solid(d1, a, 'petal ' + move1)}${solid(d2, b, move2)}<circle cx="50" cy="50" r="7" fill="${ground}"></circle>`;
 }
-const decadeTile = year => tile((decade(year) - 1950) / 10 + 1);
-const coverTile = at => tile(9 + at % 51);   // these 51 all differ, also from a decade's: on a covered card that would seem a hint
+
+// A tile for each decade, in the style of its time: ground, centre and its radius, then shapes with their colour and movement.
+// Only for what is already known: on a covered card they would give the decade away.
+const DECADES = [
+  // 1950: atomic starburst
+  ['#C9D9DF', '#D9A441', 9, ['M50 50L45.5 27L50 8L54.5 27z', '#173F3A', 'spin'], ['M50 50L66.5 26.5L85 15L73.5 33.5z', '#7A2435', 'spin'], ['M43.5 8a6.5 6.5 0 1 0 13 0a6.5 6.5 0 1 0 -13 0z', '#D9A441', 'dot'], ['M79 14a7 7 0 1 0 14 0a7 7 0 1 0 -14 0z', '#173F3A', 'dot']],
+  // 1960: flower power
+  ['#D9A441', '#D9705A', 13, ['M50 44A10 20.5 0 0 1 50 3A10 20.5 0 0 1 50 44z', '#F3F5F2', 'sway'], ['M55 45A20.5 10 -45 0 1 84 16A20.5 10 -45 0 1 55 45z', '#F3F5F2', 'sway'], ['M86 0A14 14 0 0 0 100 14V0z', '#D9705A', 'corner']],
+  // 1970: wallpaper rainbows
+  ['#5B3221', '#D9A441', 6, ['M50 0A50 50 0 0 0 100 50V0z', '#C8602B', 'corner'], ['M60 0A40 40 0 0 0 100 40V0z', '#D9A441', 'corner'], ['M70 0A30 30 0 0 0 100 30V0z', '#F3E6CC', 'corner'], ['M80 0A20 20 0 0 0 100 20V0z', '#C8602B', 'corner'], ['M90 0A10 10 0 0 0 100 10V0z', '#5B3221', 'corner']],
+  // 1980: Memphis
+  ['#1F2A3C', '#E08A9B', 10, ['M100 0V33L67 0z', '#3FA79F', 'corner'], ['M24 20L33 8L41.5 20L50 8L58.5 20L67 8L76 20V28L67 16L58.5 28L50 16L41.5 28L33 16L24 28z', '#E08A9B', 'edge'], ['M69 31a6 6 0 1 0 12 0a6 6 0 1 0 -12 0z', '#D9A441', 'dot']],
+  // 1990: the paper cup, a teal brush stroke with a purple scribble
+  ['#F3F5F2', '#6E4F96', 9, ['M50 50C36 26 52 0 100 0C80 10 82 34 50 50z', '#2FA3A0', 'sway'], ['M54 5L60 15L68 4L72 16L82 6L83 19L95 12L93 17L79 26L78 14L69 24L65 12L58 23L50 8z', '#6E4F96', 'edge']],
+  // 2000: chrome bubbles and sparkles
+  ['#4E7FA8', '#F3F5F2', 5, ['M50 0A50 50 0 0 1 100 50V0z', '#A9B8C6', 'corner'], ['M58 27a15 15 0 1 0 30 0a15 15 0 1 0 -30 0z', '#D6E3EA', 'dot'], ['M63 22a5.5 5.5 0 1 0 11 0a5.5 5.5 0 1 0 -11 0z', '#F3F5F2', 'dot'], ['M50 2Q52.5 40 62 50H38Q47.5 40 50 2z', '#F3F5F2', 'swell']],
+  // 2010: flat chevrons
+  ['#9CCBB8', '#F3F5F2', 0, ['M2 0L50 48L98 0H84L50 34L16 0z', '#F3F5F2', 'edge'], ['M26 0L50 24L74 0H60L50 10L40 0z', '#D9705A', 'edge']],
+  // 2020: the bars of a playing song
+  ['#3A2E5C', '#E08A9B', 9, ['M24 0V9a4 4 0 0 0 8 0V0zM46 0V30a4 4 0 0 0 8 0V0zM68 0V7a4 4 0 0 0 8 0V0z', '#E08A9B', 'edge'], ['M35 0V20a4 4 0 0 0 8 0V0zM57 0V17a4 4 0 0 0 8 0V0z', '#F0C27B', 'edge'], ['M84 0A16 16 0 0 0 100 16V0z', '#7B62B8', 'corner']]
+];
+function decadeTile(year) {
+  const [ground, centre, r, ...shapes] = DECADES[(decade(year) - 1950) / 10];
+  return `<path d="M0 0h100v100H0z" fill="${ground}"></path>${shapes.map(([d, ink, move]) => solid(d, ink, move)).join('')}<circle cx="50" cy="50" r="${r}" fill="${centre}"></circle>`;
+}
 $('broken').innerHTML = `<path d="M0 0h100v100H0z" fill="#C9D9DF"></path>${turned(PETAL, n => n === 2 ? 'fill="none" stroke="#173F3A" stroke-width=".8" stroke-dasharray="2 2"' : 'fill="#173F3A"')}${solid(LEAF, '#D9A441', '')}<circle cx="50" cy="50" r="7" fill="#C9D9DF"></circle>`;
 
 // ---- Small touches
@@ -282,7 +305,7 @@ function play() {
   if (!navigator.onLine) return trouble('offline');
   $('card').classList.add('still');   // no turning animation here: it would show the next answer
   flip(false);
-  $('cardTile').innerHTML = coverTile(game.at);
+  $('cardTile').innerHTML = tile(game.at + 1);
   $('border').innerHTML = `<svg viewBox="0 0 100 100">${decadeTile(s.year)}</svg>`.repeat(7);
   $('year').textContent = s.year;
   $('title').textContent = s.title;
@@ -388,7 +411,7 @@ function hush(why = '') {
 const form = $('choice'), decades = [...form.querySelectorAll('[name=decade]')], languages = [...form.querySelectorAll('[name=language]')];
 const values = boxes => boxes.filter(b => b.checked).map(b => b.value);
 const choice = () => ({ decades: values(decades).map(Number), languages: values(languages), clip: form.clip.checked });
-decades.forEach((box, k) => { box.nextElementSibling.innerHTML = tile(k + 1); });
+for (const box of decades) box.nextElementSibling.innerHTML = decadeTile(box.value);
 [...all('.picks > *, .tongues > *')].forEach((el, k) => el.style.setProperty('--k', k));
 
 let counting;
