@@ -1,4 +1,4 @@
-import { asText, byYear, decade, extend, marked, newGame, pool, record, remembered, restore } from './game.js';
+import { asText, byYear, decade, extend, marked, newGame, pool, record, remembered, restore, search } from './game.js';
 import { account, CLIENT_ID, finishSignIn, signedIn, signIn, signOut, wholeSongs } from './spotify.js';
 
 const $ = id => document.getElementById(id);
@@ -183,7 +183,7 @@ function draw() {
 const players = [...all('.player')].map(el => ({ el, id: null, ready: false, ctl: null }));
 let cur = players[0], api, whole;   // whole: the signed-in player, which then does all the playing
 const uri = id => 'spotify:track:' + id;
-const clipped = () => game.clip || replay;   // timelines only play fragments
+const clipped = () => replay || game.clip;   // timelines only play fragments
 const startOf = s => clipped() ? Math.round(s.seconds * .3) : 0;   // in seconds; past the intro, towards the chorus
 const listening = () => replay || !$('play').hidden;
 
@@ -298,7 +298,7 @@ function expectSound(otherwise) {
 // Shows the current song's card and starts it.
 function play() {
   const s = song();
-  extend(game);
+  extend(game, songs);
   game.start ??= Date.now();
   save();
   if (game.at) keep(game.at);   // without the current song, which may still be covered
@@ -376,27 +376,30 @@ function element(html, texts) {
   return box.firstElementChild;
 }
 
+// These songs, already by year, in a section for each decade.
+const sections = list => decadesOf(list).map((d, k) => {
+  const label = decades.find(b => Number(b.value) === d).parentElement.textContent.trim();
+  const part = element(`<section style="--k:${k}"${label.length > 4 ? ' class="long"' : ''}><h2><svg viewBox="0 0 100 100" aria-hidden="true">${decadeTile(d)}</svg><span></span></h2><div></div></section>`, { span: label });
+  part.lastElementChild.append(...list.filter(s => decade(s.year) === d).map(s => element(`<div><button data-do="again" data-id="${s.id}" aria-pressed="false">
+    <span class="thumb"><img src="${s.cover}" alt="" width="64" height="64" loading="lazy"><svg viewBox="-9 -9 48 48" aria-hidden="true"><path d="${PLAY}"></path></svg></span>
+    <span><b></b><strong></strong><small></small></span></button>
+    <a href="https://open.spotify.com/track/${s.id}" target="_blank" rel="noopener" aria-label="Obre a Spotify" hidden><svg class="spotify" aria-hidden="true"><use href="#spotify"></use></svg><svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 10l8-8M4 2h6v6"></path></svg></a></div>`, { b: s.year, strong: s.title, small: s.artist })));
+  return part;
+});
+
 function timeline(title, ids, back) {
   const list = byYear(songs, ids);
   $('endTitle').textContent = title;
   $('heard').textContent = `${amount(list)}, ${stretch(list)}. Toqueu una cançó per sentir-ne un fragment.`;
   $('back').dataset.do = back;
-  $('years').replaceChildren(...decadesOf(list).map((d, k) => {
-    const label = decades.find(b => Number(b.value) === d).parentElement.textContent.trim();
-    const part = element(`<section style="--k:${k}"${label.length > 4 ? ' class="long"' : ''}><h2><svg viewBox="0 0 100 100" aria-hidden="true">${decadeTile(d)}</svg><span></span></h2><div></div></section>`, { span: label });
-    part.lastElementChild.append(...list.filter(s => decade(s.year) === d).map(s => element(`<div><button data-do="again" data-id="${s.id}" aria-pressed="false">
-      <span class="thumb"><img src="${s.cover}" alt="" width="64" height="64" loading="lazy"><svg viewBox="-9 -9 48 48" aria-hidden="true"><path d="${PLAY}"></path></svg></span>
-      <span><b></b><strong></strong><small></small></span></button>
-      <a href="https://open.spotify.com/track/${s.id}" target="_blank" rel="noopener" aria-label="Obre a Spotify" hidden><svg class="spotify" aria-hidden="true"><use href="#spotify"></use></svg><svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 10l8-8M4 2h6v6"></path></svg></a></div>`, { b: s.year, strong: s.title, small: s.artist })));
-    return part;
-  }));
+  $('years').replaceChildren(...sections(list));
   show('end');
   $('years').scrollTop = 0;
 }
 
 // Stops the song being played again.
 function hush(why = '') {
-  $('silence').textContent = why;
+  for (const p of all('.silence')) p.textContent = why;
   if (!replay) return;
   clearTimeout(waiting);
   cur.ctl?.pause();
@@ -412,7 +415,7 @@ const form = $('choice'), decades = [...form.querySelectorAll('[name=decade]')],
 const values = boxes => boxes.filter(b => b.checked).map(b => b.value);
 const choice = () => ({ decades: values(decades).map(Number), languages: values(languages), clip: form.clip.checked });
 for (const box of decades) box.nextElementSibling.innerHTML = decadeTile(box.value);
-[...all('.picks > *, .tongues > *')].forEach((el, k) => el.style.setProperty('--k', k));
+[...form.querySelectorAll('.picks > *, .tongues > *')].forEach((el, k) => el.style.setProperty('--k', k));
 
 let counting;
 function count(to) {
@@ -466,6 +469,25 @@ form.addEventListener('submit', e => {
   play();
 });
 
+// ---- All the songs
+const filters = $('filters');
+function sift() {
+  const wanted = name => values([...filters.querySelectorAll(`[name=${name}]`)]);
+  const by = { decades: wanted('decade').map(Number), languages: wanted('language'), artist: filters.artist.value };
+  const list = byYear(songs, search(songs, by).map(s => s.id)), ids = new Set(list.map(s => s.id));
+  for (const row of all('#catalogue [data-id]')) row.parentElement.hidden = !ids.has(row.dataset.id);
+  for (const part of all('#catalogue section')) part.hidden = !part.querySelector(':scope > div > :not([hidden])');
+  if (replay?.row.parentElement.hidden) hush();
+  $('found').textContent = list.length ? `${amount(list)}, ${stretch(list)}` : 'Cap cançó amb aquests filtres';
+  $('clear').hidden = !by.decades.length && !by.languages.length && !by.artist;
+  $('catalogue').scrollTop = 0;
+}
+filters.addEventListener('input', sift);
+filters.addEventListener('submit', e => {
+  e.preventDefault();
+  filters.artist.blur();   // puts the phone's keyboard away
+});
+
 let saved;
 function home() {
   hush();   // before the player gets another song
@@ -480,6 +502,7 @@ function home() {
   const games = past(), heard = songs.filter(s => games.some(g => g.songs.includes(s.id)));
   $('played').hidden = !games.length && !wrong;
   $('playedCount').textContent = games.length === 1 ? '1 partida' : games.length ? `${games.length} partides` : `${wrong} per revisar`;
+  $('songCount').textContent = amount(songs);
   // A mosaic with a place for each decade, filled in once a song of it has been heard.
   const found = decadesOf(heard);
   $('playedTiles').innerHTML = decades.map((b, k) => `<svg viewBox="0 0 100 100" style="--k:${k}">${found.includes(Number(b.value)) ? decadeTile(b.value) : ''}</svg>`).join('');
@@ -606,6 +629,15 @@ const actions = {
   open(row) {
     const g = past().find(g => g.start === Number(row.dataset.start));
     timeline(dated(new Date(g.start)), g.songs, 'past');
+  },
+  browse() {
+    if (!$('catalogue').firstChild) $('catalogue').append(...sections(byYear(songs, songs.map(s => s.id))));
+    show('browse');
+    sift();
+  },
+  clear() {
+    filters.reset();
+    sift();
   },
   retry() {
     if (!navigator.onLine) return;
