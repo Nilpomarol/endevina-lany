@@ -359,6 +359,14 @@ dialog li b { display: block }
     <button class="leave" data-do="disconnect">Desconnecta</button>
     <button class="link" data-do="stay">Tanca</button>
   </dialog>
+  <dialog id="refused" aria-labelledby="refusedTitle" aria-describedby="refusedWhy">
+    <svg class="spotify" aria-hidden="true"><use href="#spotify"></use></svg>
+    <h2 id="refusedTitle">Aquest compte no té accés</h2>
+    <p id="refusedWhy" role="status">Demaneu-lo a qui porta l'app i torneu-ho a provar, o continueu amb fragments de les cançons.</p>
+    <button class="main" id="recheck" data-do="recheck">Torna-ho a provar</button>
+    <button class="second" data-do="disconnect">Continua amb fragments</button>
+    <button class="link" data-do="connect">Entra amb un altre compte</button>
+  </dialog>
   <dialog id="wrong" aria-labelledby="wrongTitle">
     <h2 id="wrongTitle">Què està malament?</h2>
     <button class="why" data-do="why">L'any</button>

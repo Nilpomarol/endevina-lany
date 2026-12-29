@@ -543,6 +543,15 @@ const actions = {
     if (CLIENT_ID) signIn(); else $('note').textContent = 'Encara falta el Client ID de Spotify a spotify.js.';
   },
   account: () => $('sheet').showModal(),
+  async recheck() {
+    $('recheck').disabled = true;
+    $('refusedWhy').textContent = 'Un moment…';
+    const name = await account().catch(() => {});
+    if (name || !signedIn()) return location.reload();   // the player for whole songs has to start again too
+    $('refusedWhy').textContent = name === false ? "Encara no té accés. Demaneu-lo a qui porta l'app, o continueu amb fragments de les cançons."
+      : "No s'ha pogut comprovar. Mireu la connexió i torneu-ho a provar.";
+    $('recheck').disabled = false;
+  },
   stay: () => document.querySelector('dialog[open]')?.close(),
   flag() {
     if (errors()[song().id]) mark(song().id); else $('wrong').showModal();
@@ -652,7 +661,9 @@ addEventListener('online', () => { if (!$('trouble').hidden && $('retry').classN
 $('seek').addEventListener('input', () => { dragging = true; $('now').textContent = clock($('seek').value); });
 $('seek').addEventListener('change', () => { dragging = false; cur.ctl.seek(Math.round((from + Number($('seek').value)) / 1000)); });
 
-for (const d of all('dialog')) d.addEventListener('click', e => { if (e.target === d) d.close(); });   // a tap outside it
+for (const d of all('dialog:not(#refused)')) d.addEventListener('click', e => { if (e.target === d) d.close(); });   // a tap outside it
+// No song would play until one of its buttons is chosen. Just after an update the browser may still have the page from before, without it.
+$('refused')?.addEventListener('close', () => $('refused').showModal());
 
 // ---- Start
 // The first page waits a moment for its fonts, or it would change size when they arrive.
@@ -673,6 +684,7 @@ const named = name => { for (const el of all('[data-account]')) el.textContent =
 if (signedIn()) {
   if (!entered && localStorage.getItem(NAME)) named(localStorage.getItem(NAME));
   account().then(name => {
+    if (name === false) return $('refused')?.showModal();
     if (!name) return;
     named(name);
     localStorage.setItem(NAME, name);

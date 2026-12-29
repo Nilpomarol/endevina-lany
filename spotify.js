@@ -50,9 +50,11 @@ function token() {
   return renewing ??= ask({ grant_type: 'refresh_token', refresh_token: t.refresh }).finally(() => { renewing = null; });
 }
 
-// The name of the connected account, or nothing when Spotify does not say.
+// The name of the connected account, or nothing when Spotify does not say. False when the account is not on the app's
+// list in the dashboard: Spotify lets it sign in all the same, but then refuses everything.
 export async function account() {
   const answer = await fetch('https://api.spotify.com/v1/me', { headers: { Authorization: 'Bearer ' + await token() } });
+  if (answer.status === 403) return false;
   const me = answer.ok ? await answer.json() : {};
   return me.display_name || me.id;
 }
