@@ -1,4 +1,4 @@
-import { asText, byYear, decade, extend, marked, newGame, pool, record, remembered, restore, search } from './game.js';
+import { asTable, asText, byYear, decade, extend, marked, newGame, pool, record, remembered, restore, search } from './game.js';
 import { account, CLIENT_ID, finishSignIn, signedIn, signIn, signOut, wholeSongs } from './spotify.js';
 
 const $ = id => document.getElementById(id);
@@ -119,6 +119,7 @@ let paused = true, dragging = false, waiting, giveUp;
 let from = 0, length = 0;   // the stretch of the song being played, in ms
 let placed, rewinding;      // short mode: times sent to its start; going back to it
 let replay;                 // the song played again from a timeline, with its row
+let shown = [];             // the songs of the game on the timeline page, in the order they were played
 const song = (ahead = 0) => songs.find(s => s.id === game.order[game.at + ahead]);
 const save = () => localStorage.setItem(SAVE, JSON.stringify(game));
 const today = () => Math.floor(Date.now() / 864e5);
@@ -389,6 +390,8 @@ const sections = list => decadesOf(list).map((d, k) => {
 
 function timeline(title, ids, back) {
   const list = byYear(songs, ids);
+  shown = ids;
+  $('copy').textContent = "Copia les cançons en l'ordre que han sonat";
   $('endTitle').textContent = title;
   $('heard').textContent = `${amount(list)}, ${stretch(list)}. Toqueu una cançó per sentir-ne un fragment.`;
   $('back').dataset.do = back;
@@ -580,6 +583,12 @@ const actions = {
       await navigator.clipboard.writeText(text);
       $('share').textContent = 'Llista copiada';
     } catch { $('share').textContent = "No s'ha pogut compartir"; }
+  },
+  async copy() {
+    try {
+      await navigator.clipboard.writeText(asTable(songs, shown));
+      $('copy').textContent = 'Llista copiada';
+    } catch { $('copy').textContent = "No s'ha pogut copiar"; }
   },
   forget() {
     localStorage.removeItem(ERRORS);

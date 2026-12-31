@@ -161,7 +161,8 @@ dialog li b { display: block }
 #end > p { margin: 0 auto 8px; font-size: 18px; text-align: center }
 .screen .silence { margin: 0 auto 8px; font-size: 18px; text-align: center; color: var(--wine); font-weight: 700 }
 .silence:empty { display: none }
-#end .main { flex: none; margin-top: 12px }
+#end .main { flex: none; margin-top: 4px }
+#copy { flex: none; margin-top: 4px }
 .scroll { flex: 1; min-height: 0; margin: 0 -20px; padding: 4px 20px; overflow: hidden auto }
 .years section { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 14px; padding: 8px 0 }
 .years h2 { position: sticky; top: 4px; align-self: start; display: grid; place-items: center; height: 72px; margin: 0; border-radius: 14px; overflow: hidden; font: 400 18px/1 Federo, 'Gill Sans', sans-serif; text-align: center; animation: lay .5s cubic-bezier(.3, 1.5, .5, 1) backwards; animation-delay: calc(var(--k) * 60ms) }
@@ -317,6 +318,7 @@ dialog li b { display: block }
     <p id="heard"></p>
     <p class="silence" role="status"></p>
     <div class="scroll years" id="years"></div>
+    <button class="link" id="copy" data-do="copy"></button>
     <button class="main" data-do="choose">Torna a jugar</button>
   </main>
 

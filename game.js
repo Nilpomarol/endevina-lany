@@ -72,6 +72,10 @@ export const record = (past, { start, order }, count) =>
 // The songs with these ids, by year. Those that have left the list are skipped.
 export const byYear = (songs, ids) => songs.filter(s => ids.includes(s.id)).sort((a, b) => a.year - b.year);
 
+// These songs in the order given, one per line with tabs between, to paste in a spreadsheet and see how they were drawn.
+export const asTable = (songs, ids) => [['núm.', 'any', 'idioma', 'artista', 'títol'],
+  ...ids.map(id => songs.find(s => s.id === id)).filter(Boolean).map((s, i) => [i + 1, s.year, s.language, s.artist, s.title])].map(row => row.join('\t')).join('\n');
+
 // A game never runs out: at the last song, all of them go again behind it, in another order.
 export function extend(game, songs, random = Math.random) {
   if (game.at + 1 < game.order.length) return;
