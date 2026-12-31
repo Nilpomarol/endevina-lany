@@ -13,9 +13,15 @@ export function search(songs, { decades, languages, artist }) {
   return songs.filter(s => (!decades.length || decades.includes(decade(s.year))) && (!languages.length || languages.includes(s.language)) && plain(s.artist).includes(name));
 }
 
-// How likely a song still is when the last one, the one before and so on have its decade or its language.
+// How likely a song still is when the last one, the one before and so on have its decade.
 // Not lower: ruling a decade out would be a hint of the next year.
-const DECADE = [.5, .7, .85], LANGUAGE = [.5, .7];
+const DECADE = [.5, .7, .85];
+// The same for its language, but gentler the more of the songs are in it: with all of them, it changes nothing.
+const LANGUAGE = [.12, .6];
+// For each song that a decade has above its share of the last 15. Below it, the decade becomes as much more likely.
+const BALANCE = .85;
+// How likely a song still is when its year is at most two away from the last one.
+const CLOSE = .4;
 // Everyone in "Shakira & Alejandro Sanz" or "Bad Bunny i Jhay Cortez" counts as an artist.
 const artists = song => song.artist.toLowerCase().split(/, | & | i | y /);
 
@@ -23,14 +29,21 @@ const artists = song => song.artist.toLowerCase().split(/, | & | i | y /);
 // In any 30 songs an artist may come twice, but not in a row, and a third time only if nothing else is left.
 // Songs not heard lately go first, then those of the oldest day, unless the only ones left would break that.
 function lineUp(songs, heard, random, before = []) {
-  const left = songs.map(s => ({ id: s.id, decade: decade(s.year), language: s.language, artists: artists(s), day: heard[s.id] ?? -1 }));
+  const left = songs.map(s => ({ id: s.id, year: s.year, decade: decade(s.year), language: s.language, artists: artists(s), day: heard[s.id] ?? -1 }));
   const byId = new Map(left.map(s => [s.id, s])), line = before.map(id => byId.get(id));
   const place = new Map(before.map((id, i) => [id, i])), apart = Math.floor(songs.length / 2);   // for a song that comes again
+  const share = {}, spoken = {};   // how much of the songs each decade and each language is
+  for (const s of left) {
+    share[s.decade] = (share[s.decade] ?? 0) + 1 / songs.length;
+    spoken[s.language] = (spoken[s.language] ?? 0) + 1 / songs.length;
+  }
   while (left.length) {
     const recent = line.slice(-30).reverse(), seen = new Map(), less = {};
     recent.forEach((s, i) => s.artists.forEach(a => seen.set(a, { times: (seen.get(a)?.times ?? 0) + 1, ago: seen.get(a)?.ago ?? i + 1 })));
     DECADE.forEach((f, i) => { if (recent[i]) less[recent[i].decade] = (less[recent[i].decade] ?? 1) * f; });
-    LANGUAGE.forEach((f, i) => { if (recent[i]) less[recent[i].language] = (less[recent[i].language] ?? 1) * f; });
+    LANGUAGE.forEach((f, i) => { if (recent[i]) less[recent[i].language] = (less[recent[i].language] ?? 1) * f ** (1 - spoken[recent[i].language]); });
+    const lately = recent.slice(0, 15);
+    for (const d in share) less[d] = (less[d] ?? 1) * BALANCE ** (lately.filter(s => s.decade === +d).length - share[d] * lately.length);
     let from = [], fitting = false, sum = 0;
     for (const s of left) {
       if (line.length - place.get(s.id) <= apart) continue;
@@ -42,7 +55,8 @@ function lineUp(songs, heard, random, before = []) {
       const fits = times < 2 && ago > 1;
       if (fitting && (!fits || s.day > from[0].s.day)) continue;
       if (fits && (!fitting || s.day < from[0].s.day)) from = [], fitting = true, sum = 0;   // better than all those before
-      const weight = (less[s.decade] ?? 1) * (less[s.language] ?? 1) * (times ? (times > 1 ? .02 : .5) * (ago <= 5 ? .1 : 1) : 1);
+      const weight = (less[s.decade] ?? 1) * (less[s.language] ?? 1) * (Math.abs(s.year - recent[0]?.year) <= 2 ? CLOSE : 1)
+        * (times ? (times > 1 ? .02 : .5) * (ago <= 5 ? .1 : 1) : 1);
       from.push({ s, weight });
       sum += weight;
     }
