@@ -391,6 +391,7 @@ const sections = list => decadesOf(list).map((d, k) => {
 function timeline(title, ids, back) {
   const list = byYear(songs, ids);
   shown = ids;
+  $('copy').hidden = location.hostname !== '127.0.0.1';   // only for development, to check how songs are drawn
   $('copy').textContent = "Copia les cançons en l'ordre que han sonat";
   $('endTitle').textContent = title;
   $('heard').textContent = `${amount(list)}, ${stretch(list)}. Toqueu una cançó per sentir-ne un fragment.`;
